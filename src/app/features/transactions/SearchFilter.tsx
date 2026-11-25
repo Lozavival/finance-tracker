@@ -21,6 +21,7 @@ export function SearchFilter({ value, onChange, className }: SearchFilterProps) 
         value={value}
         onChange={e => onChange(e.target.value)}
         placeholder={t('transactions.searchPlaceholder')}
+        aria-label={t('transactions.searchPlaceholder')}
         className="h-9 pl-9 pr-8 bg-foreground/5 border-border hover:border-border/80 focus:border-theme-cyan rounded-lg text-sm text-foreground placeholder:text-muted-foreground transition-colors"
       />
       {value && (
@@ -31,6 +32,7 @@ export function SearchFilter({ value, onChange, className }: SearchFilterProps) 
           onClick={() => onChange('')}
           className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7 p-0 text-muted-foreground hover:text-foreground cursor-pointer"
           title={t('search.clear')}
+          aria-label={t('search.clear')}
         >
           <X className="w-3.5 h-3.5" />
         </Button>

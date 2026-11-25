@@ -13,14 +13,25 @@ export function WindowControls() {
       return;
     }
     setIsElectron(true);
+    let cancelled = false;
 
-    void window.electronAPI.isMaximized().then(setIsMaximized);
+    void window.electronAPI
+      .isMaximized()
+      .then(maximized => {
+        if (!cancelled) setIsMaximized(maximized);
+      })
+      .catch(() => {
+        // Window may close during startup
+      });
 
     const unsubscribe = window.electronAPI.onMaximizedChange(maximized => {
-      setIsMaximized(maximized);
+      if (!cancelled) setIsMaximized(maximized);
     });
 
-    return unsubscribe;
+    return () => {
+      cancelled = true;
+      unsubscribe?.();
+    };
   }, []);
 
   if (!isElectron || typeof window === 'undefined' || !window.electronAPI) {
@@ -31,9 +42,10 @@ export function WindowControls() {
 
   return (
     <div
+      role="group"
       className="flex items-center gap-1 shrink-0 ml-1 pl-2 border-l border-border/40 app-no-drag"
       style={noDragStyle}
-      aria-label={t('nav.primary')}
+      aria-label={t('nav.windowControls')}
     >
       {/* Minimize Button */}
       <Button

@@ -4,7 +4,7 @@ import { Button } from '@/components/primitives/button';
 import { Label } from '@/components/primitives/label';
 import { Check } from 'lucide-react';
 import { type ColorToken, COLOR_OPTIONS, COLOR_CONFIG } from '@/data/settings';
-import { useI18n } from '@/i18n';
+import { useI18n, type TranslationKey } from '@/i18n';
 
 type ColorPickerProps = {
   value: ColorToken;
@@ -18,7 +18,7 @@ export function ColorPicker({ value, onChange, label }: ColorPickerProps) {
   const [open, setOpen] = useState(false);
   const selectedConfig = COLOR_CONFIG[value] ?? COLOR_CONFIG.cyan;
   const getColorLabel = (id: ColorToken, fallback: string) => {
-    return t(`defaults.colors.${id}` as any) || fallback;
+    return t(`defaults.colors.${id}` as TranslationKey) || fallback;
   };
 
   return (
@@ -54,16 +54,17 @@ export function ColorPicker({ value, onChange, label }: ColorPickerProps) {
                   }}
                   className={`group relative flex flex-col items-center justify-center p-2 rounded-lg border transition-all hover:scale-105 ${
                     isSelected
-                      ? 'border-cyan-400 bg-cyan-500/10 shadow-md shadow-cyan-500/20'
+                      ? 'border-theme-cyan bg-theme-cyan/10 shadow-md shadow-theme-cyan/20'
                       : 'border-border/50 hover:border-border hover:bg-foreground/5'
                   }`}
                   title={colorLabel}
+                  aria-label={colorLabel}
                 >
                   <span
                     className="w-6 h-6 rounded-full flex items-center justify-center shadow-sm"
                     style={{ backgroundColor: c.dotColor }}
                   >
-                    {isSelected && <Check className="w-3.5 h-3.5 text-gray-950 font-bold" />}
+                    {isSelected && <Check className="w-3.5 h-3.5 text-primary-foreground font-bold" />}
                   </span>
                   <span className="text-[10px] text-muted-foreground mt-1 truncate max-w-full">{colorLabel}</span>
                 </button>

@@ -21,7 +21,7 @@ export function BalanceProjectionChart({
   const todayStr = formatShort(today, locale);
 
   return (
-    <div className="h-[300px] w-full">
+    <div className="h-[300px] w-full min-w-0">
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={chartData} margin={{ top: 25, right: 10, left: 0, bottom: 0 }}>
           <defs>
@@ -74,7 +74,7 @@ export function BalanceProjectionChart({
           <Area
             type="monotone"
             dataKey="actual"
-            stroke="var(--color-cyan-500)"
+            stroke="var(--theme-cyan)"
             fillOpacity={1}
             fill="url(#colorActual)"
             isAnimationActive={false}
@@ -82,7 +82,7 @@ export function BalanceProjectionChart({
           <Area
             type="stepAfter"
             dataKey="projected"
-            stroke="var(--color-cyan-500)"
+            stroke="var(--theme-cyan)"
             strokeDasharray="5 5"
             fillOpacity={1}
             fill="url(#colorProjected)"

@@ -61,7 +61,7 @@ export function OptionSelect<T extends string>({
           })}
         </SelectContent>
       </Select>
-      {error && <div className="text-red-400 text-sm">{error}</div>}
+      {error && <div className="text-destructive text-sm">{error}</div>}
     </div>
   );
 }

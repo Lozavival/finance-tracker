@@ -147,10 +147,10 @@ export function MonthPicker({
                     className={cn(
                       'text-xs h-9 font-medium transition-all',
                       isCurrent &&
-                        'bg-theme-cyan-btn text-white dark:text-gray-950 font-semibold shadow-md shadow-cyan-500/20',
+                        'bg-theme-cyan-btn text-primary-foreground font-semibold shadow-md shadow-theme-cyan/20',
                       !isCurrent &&
                         isEnabled &&
-                        'border-border bg-foreground/5 text-foreground hover:border-cyan-400/40 hover:text-theme-cyan hover:bg-foreground/10',
+                        'border-border bg-foreground/5 text-foreground hover:border-theme-cyan/40 hover:text-theme-cyan hover:bg-foreground/10',
                       !isEnabled && 'opacity-30 border-border bg-foreground/5 text-muted-foreground',
                     )}
                     onClick={() => {

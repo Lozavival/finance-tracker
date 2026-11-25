@@ -190,12 +190,13 @@ export function GoalsConfigPanel({
                   </span>
                   <Input
                     type="number"
+                    aria-label={t('goals.referenceIncome')}
                     min={0}
                     step={1000}
                     value={referenceIncomeInput}
                     onChange={e => setReferenceIncomeInput(e.target.value)}
                     placeholder="1000000"
-                    className={`h-12 ${currencySymbol.length > 1 ? 'pl-12' : 'pl-8'} text-xl font-bold border-border bg-foreground/5 text-foreground placeholder:text-muted-foreground rounded-xl outline-none focus:border-theme-cyan focus:shadow-[0_0_20px_var(--shadow-glow-cyan)] transition-all`}
+                    className={`h-12 ${currencySymbol.length > 1 ? 'pl-12' : 'pl-8'} text-xl font-bold tabular-nums border-border bg-foreground/5 text-foreground placeholder:text-muted-foreground rounded-xl outline-none focus:border-theme-cyan focus:shadow-[0_0_20px_var(--shadow-glow-cyan)] transition-all`}
                   />
                 </div>
               </div>

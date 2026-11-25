@@ -416,8 +416,8 @@ export function AccountFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="gap-0 overflow-hidden border-border bg-popover p-0 text-foreground shadow-2xl sm:max-w-xl max-h-[90vh] flex flex-col">
-        <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
+      <DialogContent className="gap-0 overflow-hidden border-border bg-popover p-0 text-foreground shadow-2xl sm:max-w-xl max-h-[calc(100dvh-2rem)] flex flex-col">
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
           <DialogHeader className="border-b border-border p-6 pr-14 flex-shrink-0">
             <DialogTitle>{isEditing ? t('accounts.dialog.editTitle') : t('accounts.dialog.newTitle')}</DialogTitle>
             <DialogDescription className="text-muted-foreground">
@@ -579,8 +579,11 @@ export function AccountFormDialog({
               )}
 
               <div className="space-y-2 sm:col-span-2">
-                <Label className="text-foreground">{t('accounts.dialog.openingDate')}</Label>
+                <Label htmlFor="account-opening-date" className="text-foreground">
+                  {t('accounts.dialog.openingDate')}
+                </Label>
                 <DateField
+                  id="account-opening-date"
                   placeholder={t('accounts.dialog.selectOpeningDate')}
                   value={openingDate}
                   onChange={d => setOpeningDate(d)}
@@ -603,10 +606,12 @@ export function AccountFormDialog({
               <div className="pt-4 border-t border-border space-y-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <div className="text-sm font-medium text-foreground">{t('accounts.dialog.attachCreditCard')}</div>
+                    <Label htmlFor="account-attach-card" className="text-sm font-medium text-foreground cursor-pointer">
+                      {t('accounts.dialog.attachCreditCard')}
+                    </Label>
                     <div className="text-xs text-muted-foreground">{t('accounts.dialog.attachCardDesc')}</div>
                   </div>
-                  <Switch checked={hasCard} onCheckedChange={handleToggleCard} />
+                  <Switch id="account-attach-card" checked={hasCard} onCheckedChange={handleToggleCard} />
                 </div>
 
                 {errors.card && <InlineAlert variant="destructive">{errors.card}</InlineAlert>}

@@ -174,7 +174,7 @@ export function AccountDetailPage({
         <Button
           variant="ghost"
           size="sm"
-          onClick={onBack}
+          onClick={handleBack}
           className="h-8 px-2 text-muted-foreground hover:text-foreground flex items-center gap-2 text-sm -ml-2"
         >
           <ArrowLeft className="w-4 h-4" /> {t('accounts.backToAccounts')}

@@ -77,11 +77,13 @@ export function BudgetOverview({ transactions, goalsConfig, onAdjustGoals }: Bud
             </div>
             <span className="text-sm font-medium text-foreground">{t('goals.yourIncome')}</span>
           </div>
-          <div className="text-3xl font-bold text-foreground tracking-tight">{formatCents(budget.actualIncome)}</div>
+          <div className="text-3xl font-bold text-foreground tracking-tight tabular-nums">
+            {formatCents(budget.actualIncome)}
+          </div>
           <div className="flex items-center justify-between text-xs text-muted-foreground mt-2">
             <span>{t('goals.incomeReceiptsDesc')}</span>
             {goalsConfig.referenceMonthlyIncome > 0 && (
-              <span className="text-theme-cyan/90 font-medium">
+              <span className="text-theme-cyan/90 font-medium tabular-nums">
                 {t('goals.plannedBaseline', { amount: formatCents(goalsConfig.referenceMonthlyIncome) })}
               </span>
             )}
@@ -96,10 +98,14 @@ export function BudgetOverview({ transactions, goalsConfig, onAdjustGoals }: Bud
             </div>
             <span className="text-sm font-medium text-foreground">{t('goals.monthlyExpenses')}</span>
           </div>
-          <div className="text-3xl font-bold text-foreground tracking-tight">{formatCents(budget.totalExpenses)}</div>
+          <div className="text-3xl font-bold text-foreground tracking-tight tabular-nums">
+            {formatCents(budget.totalExpenses)}
+          </div>
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-2">
             <span className="w-2 h-2 rounded-full border border-muted-foreground inline-block" />
-            <span>{t('goals.incomeUsed', { percent: formatPercent(budget.usedPercentage) })}</span>
+            <span className="tabular-nums">
+              {t('goals.incomeUsed', { percent: formatPercent(budget.usedPercentage) })}
+            </span>
           </div>
         </Card>
 
@@ -112,7 +118,7 @@ export function BudgetOverview({ transactions, goalsConfig, onAdjustGoals }: Bud
             <span className="text-sm font-medium text-foreground">{t('goals.remainingBalance')}</span>
           </div>
           <div
-            className={`text-3xl font-bold tracking-tight ${
+            className={`text-3xl font-bold tracking-tight tabular-nums ${
               budget.remainingBalance >= 0 ? 'text-theme-green' : 'text-theme-red'
             }`}
           >
@@ -120,7 +126,7 @@ export function BudgetOverview({ transactions, goalsConfig, onAdjustGoals }: Bud
           </div>
           <div className="flex items-center justify-between text-xs text-muted-foreground mt-2">
             <span>{t('goals.netCashFlow')}</span>
-            <span>
+            <span className="tabular-nums">
               {t('goals.remaining')}: {formatCents(budget.remainingBudget)}
             </span>
           </div>
@@ -155,7 +161,7 @@ export function BudgetOverview({ transactions, goalsConfig, onAdjustGoals }: Bud
             <p className="text-sm text-muted-foreground max-w-md mb-4">{t('goals.noGoalsConfiguredDesc')}</p>
             <Button
               onClick={onAdjustGoals}
-              className="bg-theme-cyan text-primary-foreground hover:bg-theme-cyan-btn-hover font-medium h-9 px-4 rounded-xl text-sm transition-colors cursor-pointer"
+              className="bg-theme-cyan-btn text-primary-foreground hover:bg-theme-cyan-btn-hover font-medium h-9 px-4 rounded-xl text-sm transition-colors cursor-pointer"
             >
               {t('goals.setupGoals')}
             </Button>
@@ -209,7 +215,7 @@ export function BudgetOverview({ transactions, goalsConfig, onAdjustGoals }: Bud
                           </span>
                         ) : (
                           <span
-                            className={`text-xs font-semibold px-2 py-0.5 rounded-md border ${
+                            className={`text-xs font-semibold px-2 py-0.5 rounded-md border tabular-nums ${
                               isOverBudget
                                 ? 'bg-destructive/10 text-destructive border-destructive/30'
                                 : 'bg-foreground/5 text-foreground border-border/60'
@@ -230,13 +236,15 @@ export function BudgetOverview({ transactions, goalsConfig, onAdjustGoals }: Bud
                         <div className="text-[11px] font-semibold text-muted-foreground tracking-wider uppercase truncate">
                           {t('goals.spent')}
                         </div>
-                        <div className="text-base font-bold text-foreground mt-0.5 truncate">{formatCents(spent)}</div>
+                        <div className="text-base font-bold text-foreground mt-0.5 truncate tabular-nums">
+                          {formatCents(spent)}
+                        </div>
                       </div>
                       <div className="pl-3 min-w-0">
                         <div className="text-[11px] font-semibold text-muted-foreground tracking-wider uppercase truncate">
                           {t('goals.budgeted')}
                         </div>
-                        <div className="text-base font-bold text-foreground mt-0.5 truncate">
+                        <div className="text-base font-bold text-foreground mt-0.5 truncate tabular-nums">
                           {formatCents(budgeted)}
                         </div>
                       </div>
@@ -245,7 +253,7 @@ export function BudgetOverview({ transactions, goalsConfig, onAdjustGoals }: Bud
 
                   {/* Footer Row */}
                   <div className="flex items-center justify-between text-xs pt-1 border-t border-border/40">
-                    <div className="flex items-center gap-1 font-medium">
+                    <div className="flex items-center gap-1 font-medium tabular-nums">
                       {isOverBudget ? (
                         <span className="text-destructive flex items-center gap-1">
                           <TrendingDown className="w-3.5 h-3.5" />

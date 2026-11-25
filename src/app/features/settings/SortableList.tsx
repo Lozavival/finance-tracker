@@ -64,6 +64,7 @@ export function SortableRow<T>({
           onClick={onMoveUp}
           className="h-8 w-8 text-muted-foreground hover:text-foreground disabled:opacity-20"
           title={t('common.moveUp')}
+          aria-label={t('common.moveUp')}
         >
           <ArrowUp className="w-3.5 h-3.5" />
         </Button>
@@ -75,6 +76,7 @@ export function SortableRow<T>({
           onClick={onMoveDown}
           className="h-8 w-8 text-muted-foreground hover:text-foreground disabled:opacity-20"
           title={t('common.moveDown')}
+          aria-label={t('common.moveDown')}
         >
           <ArrowDown className="w-3.5 h-3.5" />
         </Button>

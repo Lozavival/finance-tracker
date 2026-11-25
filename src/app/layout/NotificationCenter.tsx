@@ -52,9 +52,9 @@ export function NotificationCenter() {
           <Bell className="size-5 text-muted-foreground" />
           {totalUnreadCount > 0 && (
             <span
-              className={`absolute -top-1 -right-1 z-10 pointer-events-none min-w-[18px] h-[18px] px-1 flex items-center justify-center text-[10px] font-bold rounded-full ${
+              className={`absolute -top-1 -right-1 z-10 pointer-events-none min-w-[18px] h-[18px] px-1 flex items-center justify-center text-[10px] font-bold tabular-nums rounded-full ${
                 hasCritical
-                  ? 'bg-theme-red text-white animate-pulse shadow-[0_0_10px_var(--shadow-glow-red)]'
+                  ? 'bg-theme-red text-destructive-foreground animate-pulse shadow-[0_0_10px_var(--shadow-glow-red)]'
                   : 'bg-theme-cyan text-primary-foreground shadow-[0_0_10px_var(--shadow-glow-cyan)]'
               }`}
             >
@@ -104,7 +104,7 @@ export function NotificationCenter() {
               <TabsTrigger value="alerts" className="text-xs h-7 gap-1.5 data-[state=active]:bg-card cursor-pointer">
                 <span>{t('notifications.alertsTab')}</span>
                 {alerts.length > 0 && (
-                  <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-foreground/10 text-foreground font-semibold">
+                  <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-foreground/10 text-foreground font-semibold tabular-nums">
                     {alerts.length}
                   </span>
                 )}
@@ -113,7 +113,7 @@ export function NotificationCenter() {
               <TabsTrigger value="activity" className="text-xs h-7 gap-1.5 data-[state=active]:bg-card cursor-pointer">
                 <span>{t('notifications.activityTab')}</span>
                 {activity.length > 0 && (
-                  <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-foreground/10 text-muted-foreground font-semibold">
+                  <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-foreground/10 text-muted-foreground font-semibold tabular-nums">
                     {activity.length}
                   </span>
                 )}

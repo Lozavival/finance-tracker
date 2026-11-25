@@ -6,6 +6,7 @@ const themeSyncLogger = logger.child('ElectronThemeSync');
 
 export function ElectronThemeSync() {
   const { theme, setTheme } = useTheme();
+  const initialThemeRef = useRef<string | undefined>(theme);
   const lastSyncedThemeRef = useRef<string | null>(null);
   const userInteractedRef = useRef(false);
 
@@ -15,25 +16,39 @@ export function ElectronThemeSync() {
       return;
     }
 
-    void window.electronAPI.getDesktopPreferences?.().then(prefs => {
-      // If user already changed theme before preferences resolved, don't overwrite
-      if (userInteractedRef.current) {
-        return;
-      }
-      if (prefs?.theme && (prefs.theme === 'light' || prefs.theme === 'dark' || prefs.theme === 'system')) {
-        lastSyncedThemeRef.current = prefs.theme;
-        if (prefs.theme !== theme) {
-          setTheme(prefs.theme);
+    let isCancelled = false;
+
+    void window.electronAPI
+      .getDesktopPreferences?.()
+      .then(prefs => {
+        if (isCancelled) return;
+        // If user already changed theme before preferences resolved, sync their choice instead of overwriting
+        if (userInteractedRef.current) {
+          return;
         }
-        try {
-          localStorage.setItem('theme', prefs.theme);
-        } catch (err) {
-          themeSyncLogger.warn('Failed to mirror desktop theme preference to localStorage:', err);
+        if (prefs?.theme && (prefs.theme === 'light' || prefs.theme === 'dark' || prefs.theme === 'system')) {
+          lastSyncedThemeRef.current = prefs.theme;
+          if (prefs.theme !== theme) {
+            setTheme(prefs.theme);
+          }
+          try {
+            localStorage.setItem('theme', prefs.theme);
+          } catch (err) {
+            themeSyncLogger.warn('Failed to mirror desktop theme preference to localStorage:', err);
+          }
+        } else {
+          lastSyncedThemeRef.current = theme ?? 'system';
         }
-      } else {
-        lastSyncedThemeRef.current = theme ?? 'system';
-      }
-    });
+      })
+      .catch(err => {
+        if (!isCancelled) {
+          themeSyncLogger.warn('Failed to hydrate desktop theme preference:', err);
+        }
+      });
+
+    return () => {
+      isCancelled = true;
+    };
     // Note: Mount-only initial desktop preference hydration
     // setTheme is omitted deliberately because in next-themes its identity mutates with theme
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -44,14 +59,22 @@ export function ElectronThemeSync() {
     if (typeof window === 'undefined' || !window.electronAPI?.isElectron) {
       return;
     }
-    // Skip initial mount before hydration
     if (!lastSyncedThemeRef.current) {
+      if (theme && theme !== initialThemeRef.current) {
+        userInteractedRef.current = true;
+        lastSyncedThemeRef.current = theme;
+        void window.electronAPI
+          .setThemeSource?.(theme as 'system' | 'light' | 'dark')
+          .catch(err => themeSyncLogger.warn('Failed to sync theme source to Electron:', err));
+      }
       return;
     }
     if (theme && theme !== lastSyncedThemeRef.current) {
       userInteractedRef.current = true;
       lastSyncedThemeRef.current = theme;
-      void window.electronAPI.setThemeSource?.(theme as 'system' | 'light' | 'dark');
+      void window.electronAPI
+        .setThemeSource?.(theme as 'system' | 'light' | 'dark')
+        .catch(err => themeSyncLogger.warn('Failed to sync theme source to Electron:', err));
     }
   }, [theme]);
 
@@ -67,16 +90,23 @@ export function ElectronThemeSync() {
     let isCancelled = false;
 
     // Verify against Electron's desktop theme detection on mount / system selection
-    void window.electronAPI.getSystemTheme?.().then(sysTheme => {
-      if (isCancelled) return;
-      if (sysTheme) {
-        const root = document.documentElement;
-        if (!root.classList.contains(sysTheme)) {
-          root.classList.remove('light', 'dark');
-          root.classList.add(sysTheme);
+    void window.electronAPI
+      .getSystemTheme?.()
+      .then(sysTheme => {
+        if (isCancelled) return;
+        if (sysTheme) {
+          const root = document.documentElement;
+          if (!root.classList.contains(sysTheme)) {
+            root.classList.remove('light', 'dark');
+            root.classList.add(sysTheme);
+          }
         }
-      }
-    });
+      })
+      .catch(err => {
+        if (!isCancelled) {
+          themeSyncLogger.warn('Failed to query Electron system theme:', err);
+        }
+      });
 
     // Listen for broadcast OS theme updates from Electron main process
     const unsubscribe = window.electronAPI.onSystemThemeChange?.(sysTheme => {

@@ -36,7 +36,7 @@ export function RecurringRulesDialog({ open, onOpenChange, onAddNew }: Recurring
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="border-border bg-popover text-foreground sm:max-w-xl max-h-[85vh] flex flex-col p-0 overflow-hidden">
+        <DialogContent className="border-border bg-popover text-foreground sm:max-w-xl max-h-[calc(100dvh-2rem)] flex flex-col p-0 overflow-hidden">
           <DialogHeader className="p-5 border-b border-border pr-12">
             <div className="flex items-center justify-between gap-3">
               <div className="space-y-0.5">

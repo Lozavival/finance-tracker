@@ -70,4 +70,34 @@ describe('Design System Tokens & Semantic Color Audit', () => {
       expect(content).not.toMatch(forbiddenScalePattern);
     }
   });
+
+  it('ensures app UI directories do not use hardcoded Tailwind color scales', () => {
+    const forbiddenScalePattern =
+      /\b(emerald|cyan|amber|rose|violet|indigo|sky|blue|red|green|yellow|slate|zinc|gray)-[0-9]{2,3}\b/;
+
+    function walkTsFiles(dir: string): string[] {
+      const entries = fs.readdirSync(dir, { withFileTypes: true });
+      const results: string[] = [];
+      for (const entry of entries) {
+        const fullPath = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          results.push(...walkTsFiles(fullPath));
+        } else if (entry.name.endsWith('.ts') || entry.name.endsWith('.tsx')) {
+          results.push(fullPath);
+        }
+      }
+      return results;
+    }
+
+    const dirs = ['src/app/features', 'src/app/components', 'src/app/layout'];
+    for (const relDir of dirs) {
+      const files = walkTsFiles(path.resolve(rootDir, relDir));
+      for (const filePath of files) {
+        const content = fs.readFileSync(filePath, 'utf-8');
+        expect(content, `Hardcoded Tailwind color in ${path.relative(rootDir, filePath)}`).not.toMatch(
+          forbiddenScalePattern,
+        );
+      }
+    }
+  });
 });

@@ -88,10 +88,11 @@ export function NotificationAlertItem({ alert, state, onDismiss, onMarkRead, onC
           <p className="text-[11px] text-muted-foreground mt-0.5 leading-relaxed">{description}</p>
 
           {alert.actionPage && (
-            <button
+            <Button
               type="button"
+              variant="link"
               onClick={() => handleNavigate(alert.actionPage!)}
-              className="inline-flex items-center gap-1 text-[11px] font-medium text-theme-cyan hover:underline mt-1.5 cursor-pointer"
+              className="h-auto p-0 inline-flex items-center gap-1 text-[11px] font-medium text-theme-cyan hover:underline mt-1.5 cursor-pointer"
             >
               <span>
                 {t('notifications.reviewIn', {
@@ -99,7 +100,7 @@ export function NotificationAlertItem({ alert, state, onDismiss, onMarkRead, onC
                 })}
               </span>
               <ArrowRight className="size-2.5" />
-            </button>
+            </Button>
           )}
         </div>
       </div>

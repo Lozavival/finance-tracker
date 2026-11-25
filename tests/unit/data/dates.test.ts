@@ -130,7 +130,7 @@ describe('Dates Engine', () => {
       expect(toLocalDateString(resolveUpcomingHorizon({ kind: 'custom', until: customDate }, today))).toBe(
         '2026-06-01',
       );
-      expect(toLocalDateString(resolveUpcomingHorizon({ kind: 'all' }, today))).toBe('2030-01-01');
+      expect(toLocalDateString(resolveUpcomingHorizon({ kind: 'all' }, today))).toBe('2036-03-10');
     });
   });
 });

@@ -74,7 +74,7 @@ export const ICONS = {
 export type IconKey = keyof typeof ICONS;
 
 export function getIcon(key?: string): LucideIcon {
-  if (key && key in ICONS) {
+  if (key && Object.prototype.hasOwnProperty.call(ICONS, key)) {
     return ICONS[key as IconKey];
   }
   return Tag;

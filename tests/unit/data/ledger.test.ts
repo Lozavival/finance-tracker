@@ -147,5 +147,27 @@ describe('Ledger & Cash Flow Forecasting Engine', () => {
       expect(forecast.upcomingOut).toBe(-20000);
       expect(forecast.projected).toBe(80000);
     });
+
+    it('marks firstNegative as today when current balance is already negative and stays order-independent', () => {
+      const settingsWithOverdraft = {
+        ...settings,
+        accounts: settings.accounts.map(a =>
+          a.id === 'test-checking'
+            ? { ...a, openingBalances: { USD: -5000 }, openingDate: parseLocalDate('2026-01-01') }
+            : a,
+        ),
+      };
+      const movements = buildCashMovements([], [], settingsWithOverdraft);
+      const ledgers = buildLedgers(movements, settingsWithOverdraft);
+      const checkingLedger = getAccountLedger(ledgers, 'test-checking', 'USD')!;
+
+      const today = parseLocalDate('2026-03-18');
+      const horizonEnd = resolveHorizonEnd('30d', today);
+      const forecast = getAccountForecast(checkingLedger, today, horizonEnd);
+
+      expect(forecast.current).toBe(-5000);
+      expect(forecast.firstNegativeDate).toBeDefined();
+      expect(toLocalDateString(forecast.firstNegativeDate!)).toBe('2026-03-18');
+    });
   });
 });

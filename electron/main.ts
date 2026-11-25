@@ -149,6 +149,36 @@ export interface DesktopPreferences {
 
 const DEFAULT_DESKTOP_PORT = 24180;
 
+const VALID_THEME_SOURCES = new Set<'system' | 'light' | 'dark'>(['system', 'light', 'dark']);
+
+function parseThemeSource(value: unknown): 'system' | 'light' | 'dark' {
+  if (typeof value === 'string' && VALID_THEME_SOURCES.has(value as 'system' | 'light' | 'dark')) {
+    return value as 'system' | 'light' | 'dark';
+  }
+  return 'system';
+}
+
+function isValidExternalHttpUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+function isTrustedIpcSender(event: Electron.IpcMainInvokeEvent): boolean {
+  if (!activeServerHandle) return false;
+  const senderUrl = event.senderFrame?.url;
+  if (!senderUrl) return false;
+  try {
+    const parsed = new URL(senderUrl);
+    return parsed.origin === `http://127.0.0.1:${activeServerHandle.port}`;
+  } catch {
+    return false;
+  }
+}
+
 function getPreferencesFilePath(): string {
   return path.join(app.getPath('userData'), 'preferences.json');
 }
@@ -157,9 +187,17 @@ function loadDesktopPreferences(): DesktopPreferences {
   try {
     const file = getPreferencesFilePath();
     if (fs.existsSync(file)) {
-      const parsed = JSON.parse(fs.readFileSync(file, 'utf-8'));
-      if (typeof parsed === 'object' && parsed !== null) {
-        return parsed as DesktopPreferences;
+      const parsed = JSON.parse(fs.readFileSync(file, 'utf-8')) as unknown;
+      if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
+        const record = parsed as Record<string, unknown>;
+        return {
+          ...(record.theme !== undefined ? { theme: parseThemeSource(record.theme) } : {}),
+          ...(typeof record.locale === 'string' ? { locale: record.locale } : {}),
+          ...(typeof record.currency === 'string' ? { currency: record.currency } : {}),
+          ...(typeof record.includePrereleases === 'boolean'
+            ? { includePrereleases: record.includePrereleases }
+            : {}),
+        };
       }
     }
   } catch (err) {
@@ -202,21 +240,19 @@ function startEmbeddedServer(dbPath: string, mode: SeedMode): Promise<EmbeddedSe
     mode,
     distDir,
     port: targetPort,
-  }).then(({ port, server }) => ({
+  }).then(({ port, close }) => ({
     port,
-    close: () => {
-      server.close();
-    },
+    close,
   }));
 }
 
 async function createWindow(port: number): Promise<void> {
   const preloadPath = path.join(__dirname, 'preload.cjs');
   const prefs = loadDesktopPreferences();
-  currentThemePreference = (prefs.theme as 'system' | 'light' | 'dark') || 'system';
+  currentThemePreference = parseThemeSource(prefs.theme);
   nativeTheme.themeSource = currentThemePreference;
-  const effectiveTheme =
-    currentThemePreference === 'system' ? detectSystemTheme() : currentThemePreference;
+  const effectiveTheme = currentThemePreference === 'system' ? detectSystemTheme() : currentThemePreference;
+  const allowedOrigin = `http://127.0.0.1:${port}`;
 
   mainWindow = new BrowserWindow({
     width: 1400,
@@ -232,16 +268,20 @@ async function createWindow(port: number): Promise<void> {
       preload: preloadPath,
       nodeIntegration: false,
       contextIsolation: true,
-      sandbox: false,
+      sandbox: true,
     },
   });
 
   mainWindow.on('maximize', () => {
-    mainWindow?.webContents.send('window-maximized-state', true);
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('window-maximized-state', true);
+    }
   });
 
   mainWindow.on('unmaximize', () => {
-    mainWindow?.webContents.send('window-maximized-state', false);
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('window-maximized-state', false);
+    }
   });
 
   mainWindow.on('focus', () => {
@@ -257,22 +297,40 @@ async function createWindow(port: number): Promise<void> {
       const key = input.key.toLowerCase();
       if (key === 'q') {
         event.preventDefault();
-        mainWindow?.webContents.send('confirm-quit-requested');
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send('confirm-quit-requested');
+        }
       } else if (key === 'w') {
         event.preventDefault();
       }
     }
   });
 
+  // Restrict top-level navigation to the embedded loopback origin
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    try {
+      const parsed = new URL(url);
+      if (parsed.origin === allowedOrigin) {
+        return;
+      }
+      event.preventDefault();
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        void shell.openExternal(url);
+      }
+    } catch {
+      event.preventDefault();
+    }
+  });
+
   // Open external links in user's default browser
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith('https:') || url.startsWith('http:')) {
+    if (isValidExternalHttpUrl(url)) {
       void shell.openExternal(url);
     }
     return { action: 'deny' };
   });
 
-  await mainWindow.loadURL(`http://127.0.0.1:${port}`);
+  await mainWindow.loadURL(allowedOrigin);
 
   mainWindow.on('closed', () => {
     mainWindow = null;
@@ -280,12 +338,16 @@ async function createWindow(port: number): Promise<void> {
 }
 
 // Window control IPC handlers
-ipcMain.handle('window-minimize', () => {
-  mainWindow?.minimize();
+ipcMain.handle('window-minimize', event => {
+  if (!isTrustedIpcSender(event)) return;
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.minimize();
+  }
 });
 
-ipcMain.handle('window-maximize', () => {
-  if (!mainWindow) return false;
+ipcMain.handle('window-maximize', event => {
+  if (!isTrustedIpcSender(event)) return false;
+  if (!mainWindow || mainWindow.isDestroyed()) return false;
   if (mainWindow.isMaximized()) {
     mainWindow.unmaximize();
     return false;
@@ -294,45 +356,55 @@ ipcMain.handle('window-maximize', () => {
   return true;
 });
 
-ipcMain.handle('window-close', () => {
-  mainWindow?.close();
+ipcMain.handle('window-close', event => {
+  if (!isTrustedIpcSender(event)) return;
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.close();
+  }
 });
 
-ipcMain.handle('app-quit', () => {
+ipcMain.handle('app-quit', event => {
+  if (!isTrustedIpcSender(event)) return;
   app.quit();
 });
 
-ipcMain.handle('window-is-maximized', () => {
-  return mainWindow?.isMaximized() ?? false;
+ipcMain.handle('window-is-maximized', event => {
+  if (!isTrustedIpcSender(event)) return false;
+  return mainWindow && !mainWindow.isDestroyed() ? mainWindow.isMaximized() : false;
 });
 
 // Theme detection & synchronization IPC handlers
-ipcMain.handle('get-system-theme', () => {
+ipcMain.handle('get-system-theme', event => {
+  if (!isTrustedIpcSender(event)) return 'dark';
   return detectSystemTheme();
 });
 
-ipcMain.handle('set-theme-source', (_event, source: 'system' | 'light' | 'dark') => {
-  currentThemePreference = source;
-  saveDesktopPreferences({ theme: source });
-  nativeTheme.themeSource = source;
-  const effective = source === 'system' ? detectSystemTheme() : source;
+ipcMain.handle('set-theme-source', (event, source: unknown) => {
+  if (!isTrustedIpcSender(event)) return detectSystemTheme();
+  const safeSource = parseThemeSource(source);
+  currentThemePreference = safeSource;
+  saveDesktopPreferences({ theme: safeSource });
+  nativeTheme.themeSource = safeSource;
+  const effective = safeSource === 'system' ? detectSystemTheme() : safeSource;
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.setBackgroundColor(effective === 'dark' ? '#07090e' : '#f8fafc');
   }
   return effective;
 });
 
-ipcMain.handle('get-desktop-preferences', () => {
+ipcMain.handle('get-desktop-preferences', event => {
+  if (!isTrustedIpcSender(event)) return {};
   return loadDesktopPreferences();
 });
 
-ipcMain.handle('set-desktop-preference', (_event, key: string, value: unknown) => {
+ipcMain.handle('set-desktop-preference', (event, key: string, value: unknown) => {
+  if (!isTrustedIpcSender(event)) return;
   if (key === 'locale' && typeof value === 'string') {
     saveDesktopPreferences({ locale: value });
   } else if (key === 'currency' && typeof value === 'string') {
     saveDesktopPreferences({ currency: value });
-  } else if (key === 'theme' && (value === 'system' || value === 'light' || value === 'dark')) {
-    saveDesktopPreferences({ theme: value });
+  } else if (key === 'theme' && VALID_THEME_SOURCES.has(value as 'system' | 'light' | 'dark')) {
+    saveDesktopPreferences({ theme: value as 'system' | 'light' | 'dark' });
   } else if (key === 'includePrereleases' && typeof value === 'boolean') {
     saveDesktopPreferences({ includePrereleases: value });
   }
@@ -350,7 +422,7 @@ if (!singleInstanceLock) {
   app.quit();
 } else {
   app.on('second-instance', () => {
-    if (mainWindow) {
+    if (mainWindow && !mainWindow.isDestroyed()) {
       if (mainWindow.isMinimized()) {
         mainWindow.restore();
       }
@@ -373,17 +445,13 @@ if (!singleInstanceLock) {
         }
       });
     })
-    .catch((err) => {
+    .catch(err => {
       // eslint-disable-next-line no-console
       console.error('Failed to initialize Electron application:', err);
       app.quit();
     });
 
   app.on('window-all-closed', () => {
-    if (activeServerHandle) {
-      activeServerHandle.close();
-      activeServerHandle = null;
-    }
     if (process.platform !== 'darwin') {
       app.quit();
     }

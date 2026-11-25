@@ -47,6 +47,7 @@ export function NotificationsPanel() {
             </div>
           </div>
           <Switch
+            aria-label={t('notifications.preferences.successToasts')}
             checked={preferences.successToasts}
             onCheckedChange={checked => updatePreferences({ successToasts: checked })}
           />
@@ -79,6 +80,7 @@ export function NotificationsPanel() {
                     </div>
                   </div>
                   <Switch
+                    aria-label={t(`notifications.preferences.kinds.${kind}` as TranslationKey)}
                     checked={isEnabled}
                     onCheckedChange={checked =>
                       updatePreferences({
@@ -106,11 +108,12 @@ export function NotificationsPanel() {
                       <div className="flex items-center gap-1 shrink-0">
                         <Input
                           type="number"
+                          aria-label={t('notifications.preferences.budgetWarningThreshold')}
                           min={MIN_BUDGET_WARNING_PERCENT}
                           max={MAX_BUDGET_WARNING_PERCENT}
                           value={preferences.budgetWarningPercent}
                           onChange={e => handleThresholdChange(Number(e.target.value) || MIN_BUDGET_WARNING_PERCENT)}
-                          className="w-16 h-8 text-xs text-right font-mono"
+                          className="w-16 h-8 text-xs text-right font-mono tabular-nums"
                         />
                         <span className="text-xs text-muted-foreground">%</span>
                       </div>

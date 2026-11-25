@@ -68,13 +68,14 @@ describe('TransactionFormDialog Component', () => {
       { initialSettings },
     );
 
-    // Give asynchronous workspace hydrate 150ms to settle
-    await new Promise(resolve => setTimeout(resolve, 150));
-
-    const descInput = document.getElementById('transaction-description') as HTMLInputElement;
+    const descInput = await screen.findByLabelText(/description/i);
     fireEvent.change(descInput, { target: { value: 'Coffee and Pastry' } });
 
-    const valueInput = document.getElementById('transaction-value') as HTMLInputElement;
+    const valueInput = await waitFor(() => {
+      const el = document.getElementById('transaction-value') as HTMLInputElement | null;
+      if (!el) throw new Error('value input not ready');
+      return el;
+    });
     fireEvent.change(valueInput, { target: { value: '12.50' } });
 
     const submitBtn = screen.getByRole('button', { name: /^add transaction$/i });

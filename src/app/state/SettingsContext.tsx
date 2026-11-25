@@ -5,10 +5,6 @@ import {
   type PaymentMethodConfig,
   type AccountConfig,
   type Direction,
-  findAccount as lookupAccount,
-  findType as lookupType,
-  findMethod as lookupMethod,
-  isCreditCard as checkIsCreditCard,
   getAllowedPaymentMethodIds as lookupAllowedPaymentMethods,
 } from '@/data/settings';
 import { PRODUCTION_DEFAULT_SETTINGS } from '@/data/defaults/defaultSettings';
@@ -63,6 +59,13 @@ export function SettingsProvider({
       });
       const prevState = settingsRef.current;
       const nextState = settingsReducer(prevState, action);
+
+      // If a removal was rejected by the reducer (system/last entity), do not dispatch or hit backend RPCs
+      if ((action.type === 'type/remove' || action.type === 'method/remove') && nextState === prevState) {
+        settingsLogger.warn('Settings removal rejected by domain guard:', action.type);
+        return Promise.resolve(false);
+      }
+
       settingsRef.current = nextState;
       rawDispatch(action);
 
@@ -76,6 +79,10 @@ export function SettingsProvider({
           },
           err => {
             settingsLogger.error('Failed to persist settings action:', { action: action.type, error: err });
+            if (settingsRef.current === nextState) {
+              settingsRef.current = prevState;
+              rawDispatch({ type: 'settings/hydrate', payload: prevState });
+            }
             onPersistError(err);
             return false;
           },
@@ -161,10 +168,10 @@ export function SettingsProvider({
       accountMap,
       typeMap,
       methodMap,
-      findAccount: (id: string) => lookupAccount(settings, id),
-      findType: (id: string) => lookupType(settings, id),
-      findMethod: (id?: string) => lookupMethod(settings, id),
-      isCreditCard: (methodId?: string) => checkIsCreditCard(settings, methodId),
+      findAccount: (id: string) => accountMap.get(id),
+      findType: (id: string) => typeMap.get(id),
+      findMethod: (id?: string) => (id ? methodMap.get(id) : undefined),
+      isCreditCard: (methodId?: string) => (methodId ? methodMap.get(methodId)?.behavior === 'credit-card' : false),
       getAllowedPaymentMethodIds: (account?: AccountConfig) => lookupAllowedPaymentMethods(account, settings),
     };
   }, [settings, dispatch]);

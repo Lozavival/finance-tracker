@@ -208,8 +208,11 @@ export function createDatabaseConnection(dbPath?: string, logger?: ServerLogger,
         try {
           dbLogger?.info(`Migrating existing database from "${legacyPath}" to "${resolvedPath}"`);
           const legacySqlite = new Database(legacyPath);
-          legacySqlite.pragma('wal_checkpoint(TRUNCATE)');
-          legacySqlite.close();
+          try {
+            legacySqlite.pragma('wal_checkpoint(TRUNCATE)');
+          } finally {
+            legacySqlite.close();
+          }
           fs.copyFileSync(legacyPath, resolvedPath);
         } catch (copyErr) {
           dbLogger?.warn('Failed to copy legacy database to dev database, starting fresh:', copyErr);
@@ -221,7 +224,8 @@ export function createDatabaseConnection(dbPath?: string, logger?: ServerLogger,
   const sqlite = new Database(resolvedPath);
   if (resolvedPath !== ':memory:') {
     sqlite.pragma('journal_mode = WAL');
-    dbLogger?.debug('Enabled WAL journal mode');
+    sqlite.pragma('busy_timeout = 5000');
+    dbLogger?.debug('Enabled WAL journal mode and 5000ms busy_timeout');
   }
   sqlite.pragma('foreign_keys = ON');
   dbLogger?.debug('Enabled foreign keys constraint verification');
@@ -236,17 +240,23 @@ export function createDatabaseConnection(dbPath?: string, logger?: ServerLogger,
   // Register deterministic `fold` function for accent & case insensitive queries on short tokens
   sqlite.function('fold', { deterministic: true }, (v: unknown) => (typeof v === 'string' ? foldText(v) : v));
 
-  // Backfill for pre-existing databases and sync rowid indexing
-  const endFtsTimer = dbLogger?.time('FTS5 transactions_fts backfill');
-  sqlite.transaction(() => {
-    sqlite.exec(`
-      DELETE FROM transactions_fts;
-      INSERT INTO transactions_fts(rowid, description) SELECT rowid, description FROM transactions;
-    `);
-  })();
-  endFtsTimer?.();
-  const ftsCount = sqlite.prepare('SELECT COUNT(*) as count FROM transactions_fts').get() as { count: number };
-  dbLogger?.info(`FTS5 index synchronized with ${ftsCount.count} indexed records`);
+  // Backfill for pre-existing databases only when FTS row count disagrees with transactions
+  const txCount = (sqlite.prepare('SELECT COUNT(*) as count FROM transactions').get() as { count: number }).count;
+  const ftsCountBefore = (sqlite.prepare('SELECT COUNT(*) as count FROM transactions_fts').get() as { count: number })
+    .count;
+  if (txCount !== ftsCountBefore) {
+    const endFtsTimer = dbLogger?.time('FTS5 transactions_fts backfill');
+    sqlite.transaction(() => {
+      sqlite.exec(`
+        DELETE FROM transactions_fts;
+        INSERT INTO transactions_fts(rowid, description) SELECT rowid, description FROM transactions;
+      `);
+    })();
+    endFtsTimer?.();
+    dbLogger?.info(`FTS5 index backfilled with ${txCount} indexed records (was ${ftsCountBefore})`);
+  } else {
+    dbLogger?.debug(`FTS5 index already synchronized (${ftsCountBefore} records)`);
+  }
 
   const db = drizzle(sqlite, { schema });
   return { sqlite, db };

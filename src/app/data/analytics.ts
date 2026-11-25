@@ -1,10 +1,10 @@
 import { type Transaction } from './transactions';
-import { type Settings, isCreditCard, getAccountCurrencies } from './settings';
+import { type Settings, getAccountCurrencies } from './settings';
 import { type GoalsConfig, calculateMonthlyBudget } from './goals';
 import { type CardStatement } from './cardStatements';
 import { type RecurringRule } from './recurring';
 import { type AccountLedger, balanceAt } from './ledger';
-import { addMonthsClamped, addDays } from './dates';
+import { addMonthsClamped, addDays, diffCalendarDays } from './dates';
 import { convertCents } from './currency';
 import { type SupportedCurrency } from '@/i18n/types';
 import { logger } from '../lib/logger';
@@ -100,7 +100,7 @@ export function calculateDashboardKpis(
   preferredCurrency: SupportedCurrency = 'USD',
 ): DashboardKpis {
   const rate = settings.exchangeRate?.rate;
-  const hasRate = rate !== null && rate !== undefined && rate > 0;
+  const hasRate = rate !== null && rate !== undefined && Number.isFinite(rate) && rate > 0;
   const activeAccounts = settings.accounts.filter(a => !a.archived);
 
   // 1. Calculate liquid balance per currency across checking/savings/cash accounts (exclude credit card debt)
@@ -112,14 +112,12 @@ export function calculateDashboardKpis(
   const lastDayOfPrevMonth = new Date(y, m, 0);
 
   for (const acc of activeAccounts) {
-    if (!isCreditCard(settings, acc.id)) {
-      const currencies = getAccountCurrencies(acc);
-      for (const curr of currencies) {
-        const pocketLedger = ledgers[`${acc.id}:${curr}`] ?? ledgers[acc.id];
-        if (pocketLedger) {
-          balancesByCurrency[curr] += balanceAt(pocketLedger, today);
-          prevBalancesByCurrency[curr] += balanceAt(pocketLedger, lastDayOfPrevMonth);
-        }
+    const currencies = getAccountCurrencies(acc);
+    for (const curr of currencies) {
+      const pocketLedger = ledgers[`${acc.id}:${curr}`] ?? ledgers[acc.id];
+      if (pocketLedger) {
+        balancesByCurrency[curr] += balanceAt(pocketLedger, today);
+        prevBalancesByCurrency[curr] += balanceAt(pocketLedger, lastDayOfPrevMonth);
       }
     }
   }
@@ -288,11 +286,9 @@ export function calculateMonthlyCashFlowHistory(
         if (currencyScope !== 'all') {
           if (curr !== currencyScope) continue;
         } else if (curr !== preferredCurrency) {
-          if (rate && rate > 0) {
-            const converted = convertCents(val, curr, preferredCurrency, rate);
-            if (converted !== null) {
-              val = converted;
-            }
+          const converted = convertCents(val, curr, preferredCurrency, rate ?? null);
+          if (converted !== null) {
+            val = converted;
           } else {
             // Unconvertible cross-currency: do not sum 1:1
             continue;
@@ -366,11 +362,9 @@ export function calculateCumulativeSpendingPace(
     if (currencyScope !== 'all') {
       if (curr !== currencyScope) continue;
     } else if (curr !== preferredCurrency) {
-      if (rate && rate > 0) {
-        const converted = convertCents(val, curr, preferredCurrency, rate);
-        if (converted !== null) {
-          val = converted;
-        }
+      const converted = convertCents(val, curr, preferredCurrency, rate ?? null);
+      if (converted !== null) {
+        val = converted;
       } else {
         // Unconvertible cross-currency: do not sum 1:1
         continue;
@@ -447,11 +441,11 @@ export function calculateCategoryBreakdown(
     compFrom = new Date(y, m - 2, 1);
     compTo = new Date(y, m - 1, 0, 23, 59, 59, 999);
   } else {
-    // last-90-days
-    targetFrom = addDays(today, -90);
+    // last-90-days (90 inclusive days ending today, compared with prior 90 days)
+    targetFrom = addDays(today, -89);
     targetTo = today;
-    compFrom = addDays(today, -180);
-    compTo = addDays(today, -91);
+    compFrom = addDays(today, -179);
+    compTo = addDays(today, -90);
   }
 
   const targetTotals = new Map<string, number>();
@@ -464,7 +458,9 @@ export function calculateCategoryBreakdown(
     // Map to category ID depending on mode
     let catId = t.typeId;
     if (mode === 'goals') {
-      catId = goalsConfig.typeMappings[t.typeId] || t.typeId;
+      catId = Object.prototype.hasOwnProperty.call(goalsConfig.typeMappings, t.typeId)
+        ? goalsConfig.typeMappings[t.typeId]
+        : t.typeId;
     }
 
     const curr = t.currency;
@@ -473,11 +469,9 @@ export function calculateCategoryBreakdown(
     if (currencyScope !== 'all') {
       if (curr !== currencyScope) continue;
     } else if (curr !== preferredCurrency) {
-      if (rate && rate > 0) {
-        const converted = convertCents(val, curr, preferredCurrency, rate);
-        if (converted !== null) {
-          val = converted;
-        }
+      const converted = convertCents(val, curr, preferredCurrency, rate ?? null);
+      if (converted !== null) {
+        val = converted;
       } else {
         // Unconvertible cross-currency: do not sum 1:1
         continue;
@@ -554,6 +548,7 @@ export function generateSmartFinancialSignals(
   preferredCurrency: SupportedCurrency = 'USD',
 ): SmartFinancialSignal[] {
   const signals: SmartFinancialSignal[] = [];
+  const rate = settings.exchangeRate?.rate ?? null;
 
   // --- 1. Multi-Month Budget Overrun Streaks ---
   // Inspect the past 3 months
@@ -561,7 +556,7 @@ export function generateSmartFinancialSignals(
   const categoryOverrunCounts = new Map<string, { count: number; totalOverrunPercent: number; name: string }>();
 
   for (const mDate of monthsToCheck) {
-    const budget = calculateMonthlyBudget(transactions, goalsConfig, mDate);
+    const budget = calculateMonthlyBudget(transactions, goalsConfig, mDate, preferredCurrency, rate);
     for (const catSummary of budget.categories) {
       if (catSummary.remaining < 0 && catSummary.budgeted > 0) {
         const excessPercent = ((catSummary.spent - catSummary.budgeted) / catSummary.budgeted) * 100;
@@ -601,16 +596,18 @@ export function generateSmartFinancialSignals(
   const currentMonth = today.getMonth();
   const currentYear = today.getFullYear();
 
-  // Aggregate current month per category (in cents)
+  // Aggregate current month per category (in preferredCurrency cents; skip unconvertible)
   const currentCatTotals = new Map<string, number>();
   for (const t of transactions) {
     if (t.direction !== 'expense' || t.transferId) continue;
     if (t.date.getFullYear() === currentYear && t.date.getMonth() === currentMonth) {
-      currentCatTotals.set(t.typeId, (currentCatTotals.get(t.typeId) ?? 0) + t.value);
+      const converted = convertCents(t.value, t.currency, preferredCurrency, rate);
+      if (converted === null) continue;
+      currentCatTotals.set(t.typeId, (currentCatTotals.get(t.typeId) ?? 0) + converted);
     }
   }
 
-  // Aggregate 3 past months per category (in cents)
+  // Aggregate 3 past months per category (in preferredCurrency cents; skip unconvertible)
   const historicalTotals = new Map<string, number>();
   for (const t of transactions) {
     if (t.direction !== 'expense' || t.transferId) continue;
@@ -618,16 +615,20 @@ export function generateSmartFinancialSignals(
       d => d.getFullYear() === t.date.getFullYear() && d.getMonth() === t.date.getMonth(),
     );
     if (isPast3) {
-      historicalTotals.set(t.typeId, (historicalTotals.get(t.typeId) ?? 0) + t.value);
+      const converted = convertCents(t.value, t.currency, preferredCurrency, rate);
+      if (converted === null) continue;
+      historicalTotals.set(t.typeId, (historicalTotals.get(t.typeId) ?? 0) + converted);
     }
   }
+
+  const minVelocityBaselineCents = convertCents(4000, 'USD', preferredCurrency, rate) ?? 4000;
 
   for (const [typeId, currentSpent] of currentCatTotals.entries()) {
     const histTotal = historicalTotals.get(typeId) ?? 0;
     const rollingAvg = histTotal / 3;
 
-    // Trigger if spent is at least $40 (4000 cents) and exceeds 1.35x baseline
-    if (rollingAvg >= 4000 && currentSpent >= 1.35 * rollingAvg) {
+    // Trigger if spent is at least $40 (equivalent in preferred currency) and exceeds 1.35x baseline
+    if (rollingAvg >= minVelocityBaselineCents && currentSpent >= 1.35 * rollingAvg) {
       const typeCfg = settings.transactionTypes.find(t => t.id === typeId);
       const catName = typeCfg?.name ?? typeId;
       const spikePercent = Math.round(((currentSpent - rollingAvg) / rollingAvg) * 100);
@@ -650,10 +651,10 @@ export function generateSmartFinancialSignals(
   // --- 3. Upcoming Critical Card Bill or Obligation in next 7 days ---
   const next7Days = addDays(today, 7);
   for (const stmt of statements) {
-    if (stmt.status === 'open' && stmt.total > 0) {
+    if (stmt.status !== 'paid' && stmt.total > 0) {
       const dueTime = stmt.dueDate.getTime();
       if (dueTime >= today.getTime() && dueTime <= next7Days.getTime()) {
-        const daysRemaining = Math.max(0, Math.ceil((dueTime - today.getTime()) / (1000 * 60 * 60 * 24)));
+        const daysRemaining = Math.max(0, diffCalendarDays(today, stmt.dueDate));
         signals.push({
           id: `bill-${stmt.id}`,
           type: 'upcoming-bill',
@@ -674,7 +675,7 @@ export function generateSmartFinancialSignals(
   }
 
   // --- 4. Savings Rate Milestone or Deficit Warning ---
-  const currentKpis = calculateDashboardKpis(transactions, ledgers, settings, goalsConfig, today);
+  const currentKpis = calculateDashboardKpis(transactions, ledgers, settings, goalsConfig, today, 0, preferredCurrency);
   if (currentKpis.netSavingsCents !== null) {
     if (currentKpis.monthlyInflow > 0 && currentKpis.savingsRate >= 25) {
       signals.push({
@@ -731,8 +732,8 @@ export function getUpcomingObligations(
   // 1. Credit card statement bills
   for (const stmt of statements) {
     const dueTime = stmt.dueDate.getTime();
-    if (dueTime >= todayTime && dueTime <= horizonEndTime && stmt.total > 0) {
-      const daysRemaining = Math.max(0, Math.ceil((dueTime - todayTime) / (1000 * 60 * 60 * 24)));
+    if (stmt.status !== 'paid' && dueTime >= todayTime && dueTime <= horizonEndTime && stmt.total > 0) {
+      const daysRemaining = Math.max(0, diffCalendarDays(today, stmt.dueDate));
       obligations.push({
         id: `stmt-${stmt.id}`,
         title: `${stmt.cardName} Bill`,
@@ -751,7 +752,7 @@ export function getUpcomingObligations(
     const tTime = t.date.getTime();
     if (tTime >= todayTime && tTime <= horizonEndTime) {
       if (t.installment || t.recurring) {
-        const daysRemaining = Math.max(0, Math.ceil((tTime - todayTime) / (1000 * 60 * 60 * 24)));
+        const daysRemaining = Math.max(0, diffCalendarDays(today, t.date));
         const acc = settings.accounts.find(a => a.id === t.accountId);
         obligations.push({
           id: `tx-${t.id}`,
