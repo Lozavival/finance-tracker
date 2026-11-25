@@ -17,7 +17,7 @@ export const FilterChip = forwardRef<HTMLButtonElement, FilterChipProps>(
         className={cn(
           'rounded-full border-border bg-foreground/5 text-foreground hover:bg-foreground/10 group data-[state=open]:bg-foreground/10',
           active &&
-            'border-cyan-500/40 bg-cyan-500/10 text-theme-cyan hover:bg-cyan-500/20 data-[state=open]:bg-cyan-500/20',
+            'border-theme-cyan/40 bg-theme-cyan/10 text-theme-cyan hover:bg-theme-cyan/20 data-[state=open]:bg-theme-cyan/20',
           className,
         )}
         {...props}

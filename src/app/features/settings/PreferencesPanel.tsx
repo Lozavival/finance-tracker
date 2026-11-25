@@ -472,7 +472,7 @@ export function PreferencesPanel() {
             </div>
             <div className="p-4 rounded-lg bg-foreground/5 border border-border space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-foreground">
+                <span className="text-sm font-medium text-foreground tabular-nums">
                   {settings.exchangeRate?.rate !== null && settings.exchangeRate?.rate !== undefined
                     ? `1 USD = R$ ${settings.exchangeRate.rate.toFixed(4)}`
                     : t('settings.rateStatusNone')}
@@ -517,12 +517,13 @@ export function PreferencesPanel() {
             <div className="flex items-center gap-3">
               <Input
                 type="number"
+                aria-label={t('settings.manualRate')}
                 step="0.0001"
                 min="0.0001"
                 value={manualRateInput}
                 onChange={e => setManualRateInput(e.target.value)}
                 placeholder="5.2500"
-                className="h-10 border-border bg-foreground/5 text-foreground placeholder:text-muted-foreground"
+                className="h-10 border-border bg-foreground/5 text-foreground placeholder:text-muted-foreground tabular-nums"
               />
               <Button
                 type="button"

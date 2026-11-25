@@ -77,7 +77,8 @@ export function buildTransferLegs(
   ids: [string, string],
   accountNames?: { fromName?: string; toName?: string },
 ): [Transaction, Transaction] {
-  const { fromCurrency, toCurrency } = draft;
+  const fromCurrency = draft.fromCurrency ?? 'USD';
+  const toCurrency = draft.toCurrency ?? 'USD';
   const toValue = draft.toValue ?? draft.value;
   const isCross = fromCurrency !== toCurrency;
 
@@ -186,9 +187,10 @@ export function aggregateExpensesByCategory(
       let val = transaction.value;
       if (targetCurrency && transaction.currency !== targetCurrency) {
         const converted = convertCents(transaction.value, transaction.currency, targetCurrency, exchangeRate ?? null);
-        if (converted !== null) {
-          val = converted;
+        if (converted === null) {
+          return;
         }
+        val = converted;
       }
       totals.set(transaction.typeId, (totals.get(transaction.typeId) ?? 0) + val);
     }

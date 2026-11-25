@@ -36,20 +36,26 @@ export function CreditCardFields({ values, onChange, errors = {}, isEditing = fa
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="space-y-2">
-          <Label className="text-foreground">{t('accounts.dialog.cardName')}</Label>
+          <Label htmlFor="card-name" className="text-foreground">
+            {t('accounts.dialog.cardName')}
+          </Label>
           <Input
+            id="card-name"
             value={values.name}
             onChange={e => updateField('name', e.target.value)}
             placeholder={t('accounts.dialog.cardNamePlaceholder')}
             aria-invalid={Boolean(errors.name)}
             className="h-11 border-border bg-foreground/5 text-foreground placeholder:text-muted-foreground"
           />
-          {errors.name && <div className="text-xs text-red-400">{errors.name}</div>}
+          {errors.name && <div className="text-xs text-destructive">{errors.name}</div>}
         </div>
 
         <div className="space-y-2">
-          <Label className="text-foreground">{t('accounts.dialog.cardLimit')}</Label>
+          <Label htmlFor="card-limit" className="text-foreground">
+            {t('accounts.dialog.cardLimit')}
+          </Label>
           <Input
+            id="card-limit"
             type="number"
             min="0"
             step="100"
@@ -57,44 +63,50 @@ export function CreditCardFields({ values, onChange, errors = {}, isEditing = fa
             onChange={e => updateField('limit', e.target.value)}
             placeholder="5000"
             aria-invalid={Boolean(errors.limit)}
-            className="h-11 border-border bg-foreground/5 text-foreground placeholder:text-muted-foreground"
+            className="h-11 border-border bg-foreground/5 text-foreground placeholder:text-muted-foreground tabular-nums"
           />
-          {errors.limit && <div className="text-xs text-red-400">{errors.limit}</div>}
+          {errors.limit && <div className="text-xs text-destructive">{errors.limit}</div>}
         </div>
 
         <div className="space-y-2">
-          <Label className="text-foreground">{t('accounts.dialog.closingDay')}</Label>
+          <Label htmlFor="card-closing-day" className="text-foreground">
+            {t('accounts.dialog.closingDay')}
+          </Label>
           <Input
+            id="card-closing-day"
             type="number"
             min="1"
             max="31"
             value={values.closingDay}
             onChange={e => updateField('closingDay', e.target.value === '' ? '' : Number(e.target.value))}
-            placeholder="e.g. 25"
+            placeholder={t('accounts.dialog.dayPlaceholder', { day: 25 })}
             aria-invalid={Boolean(errors.closingDay)}
-            className="h-11 border-border bg-foreground/5 text-foreground placeholder:text-muted-foreground"
+            className="h-11 border-border bg-foreground/5 text-foreground placeholder:text-muted-foreground tabular-nums"
           />
-          {errors.closingDay && <div className="text-xs text-red-400">{errors.closingDay}</div>}
+          {errors.closingDay && <div className="text-xs text-destructive">{errors.closingDay}</div>}
         </div>
 
         <div className="space-y-2">
-          <Label className="text-foreground">{t('accounts.dialog.dueDay')}</Label>
+          <Label htmlFor="card-due-day" className="text-foreground">
+            {t('accounts.dialog.dueDay')}
+          </Label>
           <Input
+            id="card-due-day"
             type="number"
             min="1"
             max="31"
             value={values.dueDay}
             onChange={e => updateField('dueDay', e.target.value === '' ? '' : Number(e.target.value))}
-            placeholder="e.g. 5"
+            placeholder={t('accounts.dialog.dayPlaceholder', { day: 5 })}
             aria-invalid={Boolean(errors.dueDay)}
-            className="h-11 border-border bg-foreground/5 text-foreground placeholder:text-muted-foreground"
+            className="h-11 border-border bg-foreground/5 text-foreground placeholder:text-muted-foreground tabular-nums"
           />
-          {errors.dueDay && <div className="text-xs text-red-400">{errors.dueDay}</div>}
+          {errors.dueDay && <div className="text-xs text-destructive">{errors.dueDay}</div>}
         </div>
       </div>
 
       {showHint && (
-        <div className="text-xs text-muted-foreground bg-cyan-500/5 border border-cyan-500/20 p-2.5 rounded-md">
+        <div className="text-xs text-muted-foreground bg-theme-cyan/5 border border-theme-cyan/20 p-2.5 rounded-md">
           {t('accounts.billingCycleHint', {
             closing: String(closing),
             due: String(due),

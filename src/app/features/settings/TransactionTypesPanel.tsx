@@ -130,7 +130,7 @@ export function TransactionTypesPanel({ transactions, onTransactionsChange }: Tr
               isDragging={reorderState.draggedIndex === idx}
               actions={
                 <>
-                  <span className="text-xs text-muted-foreground hidden @md:inline mr-2">
+                  <span className="text-xs text-muted-foreground hidden @md:inline mr-2 tabular-nums">
                     {count === 1
                       ? translate('common.singleTransaction')
                       : translate('common.transactionsCount', { count: String(count) })}
@@ -149,6 +149,7 @@ export function TransactionTypesPanel({ transactions, onTransactionsChange }: Tr
                     }
                     className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-foreground/10"
                     title={translate('settings.types.editType')}
+                    aria-label={translate('settings.types.editType')}
                   >
                     <Pencil className="w-3.5 h-3.5" />
                   </Button>
@@ -160,6 +161,7 @@ export function TransactionTypesPanel({ transactions, onTransactionsChange }: Tr
                       onClick={() => setDeleteTarget(t)}
                       className="h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                       title={translate('settings.types.deleteType')}
+                      aria-label={translate('settings.types.deleteType')}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </Button>

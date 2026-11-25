@@ -91,7 +91,9 @@ export function AnalyticsVisualizer({
       const day = payload[0].payload.day as number;
       return (
         <div className="bg-popover/95 backdrop-blur-xl border border-border/80 rounded-xl p-3 shadow-xl text-xs space-y-1.5 min-w-44">
-          <p className="font-semibold text-foreground text-sm border-b border-border/60 pb-1">Day {day}</p>
+          <p className="font-semibold text-foreground text-sm border-b border-border/60 pb-1">
+            {t('dashboard.dayLabel', { day })}
+          </p>
           {payload.map(entry => (
             <div key={entry.name} className="flex justify-between gap-4">
               <span className="text-muted-foreground">{entry.name}:</span>
@@ -188,7 +190,7 @@ export function AnalyticsVisualizer({
 
       {/* Chart Visualizations */}
       {activeTab === 'cash-flow' ? (
-        <div className="h-72 w-full">
+        <div className="h-72 w-full min-w-0">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={cashFlowData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" opacity={0.6} />
@@ -227,7 +229,7 @@ export function AnalyticsVisualizer({
           </ResponsiveContainer>
         </div>
       ) : (
-        <div className="h-72 w-full">
+        <div className="h-72 w-full min-w-0">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={paceData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
               <defs>
@@ -244,7 +246,7 @@ export function AnalyticsVisualizer({
                 fontSize={12}
                 tickLine={false}
                 axisLine={false}
-                tickFormatter={d => `Day ${d}`}
+                tickFormatter={d => t('dashboard.dayLabel', { day: d })}
               />
               <YAxis
                 stroke="var(--border)"

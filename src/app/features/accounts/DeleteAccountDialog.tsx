@@ -116,19 +116,27 @@ export function DeleteAccountDialog({
           </div>
           <div className="space-y-3 pt-2 text-left">
             {isLastActiveAccount ? (
-              <InlineAlert variant="warning">{t('accounts.deleteDialog.lastAccountWarning')}</InlineAlert>
+              <AlertDialogDescription asChild>
+                <div>
+                  <InlineAlert variant="warning">{t('accounts.deleteDialog.lastAccountWarning')}</InlineAlert>
+                </div>
+              </AlertDialogDescription>
             ) : hasTransactions ? (
-              <InlineAlert variant="warning">
-                {isArchived
-                  ? t('accounts.deleteDialog.archivedCannotDeleteDesc', {
-                      name: account.name,
-                      count: totalCount,
-                    })
-                  : t('accounts.deleteDialog.hasTransactionsWarning', {
-                      name: account.name,
-                      count: totalCount,
-                    })}
-              </InlineAlert>
+              <AlertDialogDescription asChild>
+                <div>
+                  <InlineAlert variant="warning">
+                    {isArchived
+                      ? t('accounts.deleteDialog.archivedCannotDeleteDesc', {
+                          name: account.name,
+                          count: totalCount,
+                        })
+                      : t('accounts.deleteDialog.hasTransactionsWarning', {
+                          name: account.name,
+                          count: totalCount,
+                        })}
+                  </InlineAlert>
+                </div>
+              </AlertDialogDescription>
             ) : (
               <AlertDialogDescription className="text-muted-foreground text-sm">
                 {t('accounts.deleteDialog.noTransactionsDesc', {

@@ -31,7 +31,7 @@ export function isAfter(a: Date, b: Date): boolean {
 }
 
 export function isSameDay(a: Date, b: Date): boolean {
-  return a.getTime() === b.getTime();
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 }
 
 export function isBetween(date: Date, start: Date, end: Date): boolean {
@@ -39,9 +39,14 @@ export function isBetween(date: Date, start: Date, end: Date): boolean {
 }
 
 export function addDays(date: Date, days: number): Date {
-  const d = new Date(date);
-  d.setDate(d.getDate() + days);
-  return d;
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days, 0, 0, 0, 0);
+}
+
+/** Whole calendar days from `from` to `to`, immune to DST hour length changes. */
+export function diffCalendarDays(from: Date, to: Date): number {
+  const fromUtc = Date.UTC(from.getFullYear(), from.getMonth(), from.getDate());
+  const toUtc = Date.UTC(to.getFullYear(), to.getMonth(), to.getDate());
+  return Math.round((toUtc - fromUtc) / 86_400_000);
 }
 
 export function addMonthsClamped(date: Date, months: number): Date {
@@ -75,15 +80,13 @@ export type UpcomingPeriodType =
   { kind: 'preset'; days: number } | { kind: 'end-of-month' } | { kind: 'all' } | { kind: 'custom'; until: Date };
 
 export function resolveUpcomingHorizon(period: UpcomingPeriodType, today: Date): Date {
-  if (period.kind === 'all') return parseLocalDate('2030-01-01');
-  if (period.kind === 'custom') return period.until || parseLocalDate('2030-01-01');
+  if (period.kind === 'all') return addMonthsClamped(today, 120);
+  if (period.kind === 'custom') return period.until || addMonthsClamped(today, 120);
   if (period.kind === 'end-of-month') {
     const y = today.getFullYear();
     const m = today.getMonth() + 1;
     const lastDay = new Date(y, m, 0).getDate();
     return new Date(y, m - 1, lastDay, 0, 0, 0, 0);
   }
-  const d = new Date(today);
-  d.setDate(d.getDate() + period.days);
-  return d;
+  return addDays(today, period.days);
 }

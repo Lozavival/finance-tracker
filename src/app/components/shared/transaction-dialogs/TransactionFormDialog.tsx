@@ -51,7 +51,9 @@ export type TransactionFormDialogProps = {
   onSave: (draft: TransactionDraft) => void;
 };
 
-type FormErrors = Partial<Record<'description' | 'value' | 'toValue' | 'date' | 'banks', string>>;
+type FormErrors = Partial<
+  Record<'description' | 'value' | 'toValue' | 'date' | 'banks' | 'account' | 'type' | 'paymentMethod', string>
+>;
 
 export function TransactionFormDialog({
   open,
@@ -197,7 +199,7 @@ export function TransactionFormDialog({
       setValue('');
       setToValue('');
       setDate(defaultDate);
-      setTypeId(typesByDirection.expense[0]?.id || '');
+      setTypeId(typesByDirection.expense.find(t => !t.system)?.id || '');
       setAccountId(initialAcc);
       const acc = findAccount(initialAcc);
       const accCurrs = getAccountCurrencies(acc);
@@ -215,6 +217,12 @@ export function TransactionFormDialog({
       setToCurrency(getAccountCurrencies(findAccount(secondAcc))[0] || 'USD');
       return;
     }
+
+    const resolveDefaultMethodForAccount = (targetAccId: string): string => {
+      const targetAcc = findAccount(targetAccId);
+      const allowed = getAllowedPaymentMethodIds(targetAcc);
+      return settings.paymentMethods.find(m => allowed.includes(m.id))?.id || '';
+    };
 
     if (editing.kind === 'transfer') {
       setMode('transfer');
@@ -243,7 +251,7 @@ export function TransactionFormDialog({
       setTypeId(first.typeId);
       setAccountId(first.accountId);
       setCurrency(first.currency);
-      if (first.paymentMethodId) setPaymentMethodId(first.paymentMethodId);
+      setPaymentMethodId(first.paymentMethodId ?? resolveDefaultMethodForAccount(first.accountId));
       setInstallments(editing.series.length);
       setIsRecurring(false);
       setFromAccountId(firstAcc);
@@ -260,7 +268,7 @@ export function TransactionFormDialog({
       setTypeId(first.typeId);
       setAccountId(first.accountId);
       setCurrency(first.currency);
-      if (first.paymentMethodId) setPaymentMethodId(first.paymentMethodId);
+      setPaymentMethodId(first.paymentMethodId ?? resolveDefaultMethodForAccount(first.accountId));
       setInstallments(1);
       setIsRecurring(true);
       if (first.recurring?.total) {
@@ -284,7 +292,7 @@ export function TransactionFormDialog({
       setTypeId(tx.typeId);
       setAccountId(tx.accountId);
       setCurrency(tx.currency);
-      if (tx.paymentMethodId) setPaymentMethodId(tx.paymentMethodId);
+      setPaymentMethodId(tx.paymentMethodId ?? resolveDefaultMethodForAccount(tx.accountId));
       setInstallments(1);
       setIsRecurring(Boolean(tx.recurring));
       if (tx.recurring?.total) {
@@ -359,8 +367,22 @@ export function TransactionFormDialog({
     if (!date) {
       nextErrors.date = t('transactions.errors.chooseDate');
     }
-    if (mode === 'transfer' && fromAccountId === toAccountId && fromCurrency === toCurrency) {
-      nextErrors.banks = t('transactions.errors.differentAccounts');
+    if (mode === 'transfer') {
+      if (!fromAccountId || !toAccountId) {
+        nextErrors.banks = t('transactions.errors.selectAccount');
+      } else if (fromAccountId === toAccountId && fromCurrency === toCurrency) {
+        nextErrors.banks = t('transactions.errors.differentAccounts');
+      }
+    } else {
+      if (!accountId) {
+        nextErrors.account = t('transactions.errors.selectAccount');
+      }
+      if (!typeId) {
+        nextErrors.type = t('transactions.errors.selectCategory');
+      }
+      if (mode === 'expense' && !paymentMethodId) {
+        nextErrors.paymentMethod = t('transactions.errors.selectMethod');
+      }
     }
 
     setErrors(nextErrors);
@@ -452,7 +474,7 @@ export function TransactionFormDialog({
   const isTransfer = mode === 'transfer';
 
   const typeOptions = useMemo(() => {
-    const list = mode === 'income' ? typesByDirection.income : typesByDirection.expense;
+    const list = mode === 'income' ? typesByDirection.income : typesByDirection.expense.filter(t => !t.system);
     return list.map(t => ({
       value: t.id,
       label: t.name,
@@ -575,6 +597,7 @@ export function TransactionFormDialog({
                       value={typeId}
                       options={typeOptions}
                       onChange={setTypeId}
+                      error={errors.type}
                     />
 
                     <div className="space-y-2">
@@ -583,6 +606,7 @@ export function TransactionFormDialog({
                         value={accountId}
                         options={accountOptions}
                         onChange={setAccountId}
+                        error={errors.account}
                       />
                       {accountCurrencies.length > 1 ? (
                         <div className="flex items-center gap-2 pt-1">
@@ -621,6 +645,7 @@ export function TransactionFormDialog({
                           value={paymentMethodId}
                           options={paymentOptions}
                           onChange={setPaymentMethodId}
+                          error={errors.paymentMethod}
                         />
                         {canUseInstallments && !isRecurring && (
                           <InstallmentsField

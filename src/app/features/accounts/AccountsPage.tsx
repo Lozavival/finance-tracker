@@ -177,8 +177,18 @@ export function AccountsPage({
     return (
       <Card
         key={acc.id}
-        className="p-6 bg-foreground/5 backdrop-blur-xl border border-border hover:border-theme-cyan/30 transition-all cursor-pointer group overflow-hidden"
+        role="button"
+        tabIndex={0}
+        aria-label={details.name}
+        className="p-6 bg-foreground/5 backdrop-blur-xl border border-border hover:border-theme-cyan/30 transition-all cursor-pointer group overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         onClick={() => handleSelect(acc.id)}
+        onKeyDown={e => {
+          if (e.target !== e.currentTarget) return;
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            handleSelect(acc.id);
+          }
+        }}
       >
         <div className="flex justify-between items-start gap-2 mb-2">
           <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -223,6 +233,7 @@ export function AccountsPage({
               <Button
                 variant="ghost"
                 size="icon"
+                aria-label={t('accounts.actionsFor', { name: details.name })}
                 className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-foreground/10 shrink-0"
               >
                 <MoreVertical className="h-4 w-4" />
@@ -253,14 +264,16 @@ export function AccountsPage({
                 const l = finance.ledgers[`${acc.id}:${c}`] ?? finance.ledgers[acc.id];
                 const fc = getAccountForecast(l, finance.today, horizonEnd);
                 return (
-                  <div key={c} className="text-foreground text-sm font-medium">
+                  <div key={c} className="text-foreground text-sm font-medium tabular-nums">
                     {formatCents(fc.current, c)}
                   </div>
                 );
               })}
             </div>
           ) : (
-            <div className="text-foreground text-xl font-medium">{formatCents(forecast.current, primaryCurr)}</div>
+            <div className="text-foreground text-xl font-medium tabular-nums">
+              {formatCents(forecast.current, primaryCurr)}
+            </div>
           )}
         </div>
 
@@ -279,15 +292,17 @@ export function AccountsPage({
         <div className="space-y-3 mt-6">
           <div className="flex justify-between text-sm">
             <span className="text-muted-foreground">{t('accounts.upcomingIn')}</span>
-            <span className="text-theme-green">+{formatCents(forecast.upcomingIn, primaryCurr)}</span>
+            <span className="text-theme-green tabular-nums">+{formatCents(forecast.upcomingIn, primaryCurr)}</span>
           </div>
           <div className="flex justify-between text-sm">
             <span className="text-muted-foreground">{t('accounts.upcomingOut')}</span>
-            <span className="text-theme-red">{formatCents(forecast.upcomingOut, primaryCurr)}</span>
+            <span className="text-theme-red tabular-nums">{formatCents(forecast.upcomingOut, primaryCurr)}</span>
           </div>
           <div className="flex justify-between text-sm pt-2 border-t border-border/50">
             <span className="text-foreground font-medium">{t('accounts.projected')}</span>
-            <span className="text-foreground font-medium">{formatCents(forecast.projected, primaryCurr)}</span>
+            <span className="text-foreground font-medium tabular-nums">
+              {formatCents(forecast.projected, primaryCurr)}
+            </span>
           </div>
 
           {forecast.lowest.balance < Math.min(forecast.current, forecast.projected) && (
@@ -318,8 +333,18 @@ export function AccountsPage({
     return (
       <Card
         key={acc.id}
-        className="p-6 bg-foreground/[0.03] backdrop-blur-xl border border-dashed border-border/80 hover:border-theme-cyan/40 transition-all opacity-85 hover:opacity-100 cursor-pointer group overflow-hidden"
+        role="button"
+        tabIndex={0}
+        aria-label={details.name}
+        className="p-6 bg-foreground/[0.03] backdrop-blur-xl border border-dashed border-border/80 hover:border-theme-cyan/40 transition-all opacity-85 hover:opacity-100 cursor-pointer group overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         onClick={() => handleSelect(acc.id)}
+        onKeyDown={e => {
+          if (e.target !== e.currentTarget) return;
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            handleSelect(acc.id);
+          }
+        }}
       >
         <div className="flex justify-between items-start gap-2 mb-3">
           <div className="flex items-center gap-3 min-w-0 flex-1">

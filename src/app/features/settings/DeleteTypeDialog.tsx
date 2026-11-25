@@ -39,10 +39,12 @@ export function DeleteTypeDialog({ typeConfig, onClose, transactions, onTransact
     return transactions.filter(t => t.typeId === typeConfig.id);
   }, [typeConfig, transactions]);
 
-  // Available replacement types: same direction, excluding current type
+  // Available replacement types: same direction, excluding current type and system types (e.g. transfer)
   const availableReplacements = useMemo(() => {
     if (!typeConfig) return [];
-    return settings.transactionTypes.filter(t => t.direction === typeConfig.direction && t.id !== typeConfig.id);
+    return settings.transactionTypes.filter(
+      t => t.direction === typeConfig.direction && t.id !== typeConfig.id && !t.system,
+    );
   }, [typeConfig, settings.transactionTypes]);
 
   // Is this the last type in this direction?
@@ -115,7 +117,9 @@ export function DeleteTypeDialog({ typeConfig, onClose, transactions, onTransact
               <span className="block text-destructive">{t('settings.types.deleteSystemWarning')}</span>
             ) : isOnlyTypeInDirection ? (
               <span className="block text-destructive">
-                {t('settings.types.deleteLastTypeWarning', { direction: typeConfig.direction })}
+                {t('settings.types.deleteLastTypeWarning', {
+                  direction: typeConfig.direction === 'income' ? t('common.income') : t('common.expense'),
+                })}
               </span>
             ) : hasTransactions ? (
               <>
@@ -126,7 +130,9 @@ export function DeleteTypeDialog({ typeConfig, onClose, transactions, onTransact
                   })}
                 </span>
                 <span className="block text-foreground font-medium">
-                  {t('settings.types.reassignPrompt', { direction: typeConfig.direction })}
+                  {t('settings.types.reassignPrompt', {
+                    direction: typeConfig.direction === 'income' ? t('common.income') : t('common.expense'),
+                  })}
                 </span>
               </>
             ) : (

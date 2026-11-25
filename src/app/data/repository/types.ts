@@ -39,6 +39,32 @@ export interface TransactionSearchResult {
 export interface SaveTransactionResult {
   transactions: Transaction[];
   recurringRules: RecurringRule[];
+  historicalRollups?: Record<string, number>;
+}
+
+export interface RpcCallOptions {
+  keepalive?: boolean;
+}
+
+export class RepositoryNotFoundError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'RepositoryNotFoundError';
+  }
+}
+
+export class RepositoryConflictError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'RepositoryConflictError';
+  }
+}
+
+export class RepositoryValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'RepositoryValidationError';
+  }
 }
 
 export interface FinanceRepository {
@@ -66,9 +92,10 @@ export interface FinanceRepository {
   deleteTransactionTarget(
     target: Transaction,
     scope?: 'only-this' | 'this-and-future' | 'all',
+    options?: RpcCallOptions,
   ): Promise<SaveTransactionResult>;
-  cancelRecurringRule(ruleId: string, effectiveDate: Date): Promise<SaveTransactionResult>;
-  deleteRecurringRule(ruleId: string): Promise<SaveTransactionResult>;
+  cancelRecurringRule(ruleId: string, effectiveDate: Date, options?: RpcCallOptions): Promise<SaveTransactionResult>;
+  deleteRecurringRule(ruleId: string, options?: RpcCallOptions): Promise<SaveTransactionResult>;
 
   // Accounts
   createAccount(account: AccountConfig): Promise<void>;

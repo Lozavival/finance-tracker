@@ -21,7 +21,17 @@ import { parseLocalDate } from '../app/data/dates';
 import type { AccountConfig, PaymentMethodConfig, Settings, TransactionTypeConfig } from '../app/data/settings';
 import type { GoalCategory } from '../app/data/goals';
 import type { SupportedCurrency, SupportedLocale } from '../app/i18n/types';
-import { clientLogBatchSchema, rpcRequestSchema, transactionSearchQuerySchema } from './rpcSchemas';
+import {
+  clientLogBatchSchema,
+  rpcRequestSchema,
+  transactionSearchQuerySchema,
+  workspaceQuerySchema,
+} from './rpcSchemas';
+import {
+  RepositoryConflictError,
+  RepositoryNotFoundError,
+  RepositoryValidationError,
+} from '../app/data/repository/types';
 
 const MAX_BODY_BYTES = 1024 * 1024; // 1 MB limit
 
@@ -39,22 +49,83 @@ class MalformedJsonError extends Error {
   }
 }
 
+function isAllowedLoopbackHost(hostHeader: string | undefined): boolean {
+  if (!hostHeader) return true;
+  const host = hostHeader.trim().toLowerCase();
+  return (
+    host === '127.0.0.1' ||
+    host.startsWith('127.0.0.1:') ||
+    host === 'localhost' ||
+    host.startsWith('localhost:') ||
+    host === '[::1]' ||
+    host.startsWith('[::1]:')
+  );
+}
+
+function isAllowedSameOrigin(req: IncomingMessage): boolean {
+  const origin = req.headers.origin;
+  if (!origin) return true;
+  if (origin === 'null') return false;
+  try {
+    const parsed = new URL(origin);
+    const allowedHosts = ['127.0.0.1', 'localhost', '[::1]'];
+    if (!allowedHosts.includes(parsed.hostname.toLowerCase())) {
+      return false;
+    }
+    const reqHost = req.headers.host?.trim().toLowerCase();
+    if (reqHost && parsed.host.toLowerCase() !== reqHost) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function hasJsonContentType(req: IncomingMessage): boolean {
+  const contentType = req.headers['content-type'];
+  if (!contentType) return false;
+  return contentType.toLowerCase().includes('application/json');
+}
+
+function sanitizeLogText(value: string): string {
+  return value.replace(/[\r\n]+/g, ' ').trim();
+}
+
 function readJsonBody(req: IncomingMessage): Promise<unknown> {
   return new Promise((resolve, reject) => {
+    const contentLengthHeader = req.headers['content-length'];
+    if (contentLengthHeader) {
+      const declaredLength = Number(contentLengthHeader);
+      if (Number.isFinite(declaredLength) && declaredLength > MAX_BODY_BYTES) {
+        req.resume();
+        reject(new BodyTooLargeError());
+        return;
+      }
+    }
+
+    let settled = false;
     let receivedBytes = 0;
     const chunks: Buffer[] = [];
 
-    req.on('data', (chunk: Buffer) => {
+    const onData = (chunk: Buffer) => {
+      if (settled) return;
       receivedBytes += chunk.length;
       if (receivedBytes > MAX_BODY_BYTES) {
-        req.destroy();
+        settled = true;
+        req.off('data', onData);
+        req.resume();
         reject(new BodyTooLargeError());
         return;
       }
       chunks.push(chunk);
-    });
+    };
+
+    req.on('data', onData);
 
     req.on('end', () => {
+      if (settled) return;
+      settled = true;
       try {
         const raw = Buffer.concat(chunks).toString('utf-8');
         resolve(raw ? JSON.parse(raw) : {});
@@ -63,11 +134,16 @@ function readJsonBody(req: IncomingMessage): Promise<unknown> {
       }
     });
 
-    req.on('error', reject);
+    req.on('error', err => {
+      if (settled) return;
+      settled = true;
+      reject(err);
+    });
   });
 }
 
 function sendJson(res: ServerResponse, status: number, data: unknown): void {
+  if (res.headersSent || res.writableEnded) return;
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.end(JSON.stringify(data));
@@ -78,29 +154,34 @@ export interface FinanceApiMiddlewareOptions {
   mode?: SeedMode;
 }
 
+export type FinanceApiMiddleware = ((req: IncomingMessage, res: ServerResponse, next: () => void) => Promise<void>) & {
+  close: () => void;
+};
+
 export function createFinanceApiMiddleware(
   optionsOrDbPath?: string | FinanceApiMiddlewareOptions,
   viteLogger?: ViteDevServer['config']['logger'],
   explicitMode?: SeedMode,
-) {
+): FinanceApiMiddleware {
   const options: FinanceApiMiddlewareOptions =
     typeof optionsOrDbPath === 'string'
       ? { dbPath: optionsOrDbPath, mode: explicitMode }
       : (optionsOrDbPath ?? { mode: explicitMode });
 
+  let conn: ReturnType<typeof createDatabaseConnection> | null = null;
   let repo: SqliteRepository | null = null;
   const logger: ServerLogger = createServerLogger(viteLogger, 'api');
   const effectiveMode: SeedMode = options.mode ?? resolveDefaultSeedMode();
 
   const getRepo = (): SqliteRepository => {
     if (!repo) {
-      const conn = createDatabaseConnection(options.dbPath, logger, effectiveMode);
+      conn = createDatabaseConnection(options.dbPath, logger, effectiveMode);
       repo = new SqliteRepository(conn, DEFAULT_WORKSPACE_ID, effectiveMode, logger);
     }
     return repo;
   };
 
-  return async (req: IncomingMessage, res: ServerResponse, next: () => void) => {
+  const middleware = async (req: IncomingMessage, res: ServerResponse, next: () => void) => {
     if (!req.url || !req.url.startsWith('/api/')) {
       next();
       return;
@@ -126,14 +207,22 @@ export function createFinanceApiMiddleware(
       sendJson(res, status, data);
     };
 
+    if (!isAllowedLoopbackHost(req.headers.host) || !isAllowedSameOrigin(req)) {
+      respond(403, { error: 'Forbidden' }, 'origin-or-host-rejected');
+      return;
+    }
+
     try {
       const url = new URL(req.url, 'http://localhost');
       const repository = getRepo();
 
       if (req.method === 'GET' && url.pathname === '/api/workspace') {
-        const windowDaysParam = url.searchParams.get('windowDays');
-        const windowDays = windowDaysParam !== null ? Number(windowDaysParam) : 90;
-        const snapshot = await repository.loadWorkspace(Number.isFinite(windowDays) ? windowDays : 90);
+        const parsedQuery = workspaceQuerySchema.safeParse(Object.fromEntries(url.searchParams));
+        if (!parsedQuery.success) {
+          respond(400, { error: 'Invalid workspace query', issues: parsedQuery.error.issues }, 'invalid-workspace');
+          return;
+        }
+        const snapshot = await repository.loadWorkspace(parsedQuery.data.windowDays);
         respond(200, serializeSnapshot(snapshot), 'workspace');
         return;
       }
@@ -141,7 +230,7 @@ export function createFinanceApiMiddleware(
       if (req.method === 'GET' && url.pathname === '/api/transactions/search') {
         const parsed = transactionSearchQuerySchema.safeParse(Object.fromEntries(url.searchParams));
         if (!parsed.success) {
-          sendJson(res, 400, { error: 'Invalid search query', issues: parsed.error.issues });
+          respond(400, { error: 'Invalid search query', issues: parsed.error.issues }, 'invalid-search');
           return;
         }
 
@@ -150,10 +239,14 @@ export function createFinanceApiMiddleware(
           limit: parsed.data.limit,
         });
 
-        sendJson(res, 200, {
-          transactions: result.transactions.map(serializeTransaction),
-          totalCount: result.totalCount,
-        });
+        respond(
+          200,
+          {
+            transactions: result.transactions.map(serializeTransaction),
+            totalCount: result.totalCount,
+          },
+          `search:${result.transactions.length}/${result.totalCount}`,
+        );
         return;
       }
 
@@ -183,11 +276,17 @@ export function createFinanceApiMiddleware(
       }
 
       if (req.method === 'POST' && url.pathname === '/api/logs') {
+        if (!hasJsonContentType(req)) {
+          respond(415, { error: 'Content-Type must be application/json' }, 'unsupported-media-type');
+          return;
+        }
+
         let rawBody: unknown;
         try {
           rawBody = await readJsonBody(req);
         } catch (err) {
           if (err instanceof BodyTooLargeError) {
+            res.setHeader('Connection', 'close');
             respond(413, { error: 'Payload too large (limit is 1MB)' }, 'payload-too-large');
             return;
           }
@@ -211,15 +310,15 @@ export function createFinanceApiMiddleware(
             args.push(entry.data);
           }
           if (entry.error !== undefined) {
-            const err = new Error(entry.error.message);
-            err.name = entry.error.name;
+            const err = new Error(sanitizeLogText(entry.error.message));
+            err.name = sanitizeLogText(entry.error.name);
             if (entry.error.stack) {
               err.stack = entry.error.stack;
             }
             args.push(err);
           }
 
-          const msg = `[${entry.namespace}] ${entry.message}`;
+          const msg = `[${sanitizeLogText(entry.namespace)}] ${sanitizeLogText(entry.message)}`;
           switch (entry.level) {
             case 'error':
               clientLogger.error(msg, ...args);
@@ -242,11 +341,17 @@ export function createFinanceApiMiddleware(
       }
 
       if (req.method === 'POST' && url.pathname === '/api/rpc') {
+        if (!hasJsonContentType(req)) {
+          respond(415, { error: 'Content-Type must be application/json' }, 'unsupported-media-type');
+          return;
+        }
+
         let rawBody: unknown;
         try {
           rawBody = await readJsonBody(req);
         } catch (err) {
           if (err instanceof BodyTooLargeError) {
+            res.setHeader('Connection', 'close');
             respond(413, { error: 'Payload too large (limit is 1MB)' }, 'payload-too-large');
             return;
           }
@@ -287,6 +392,7 @@ export function createFinanceApiMiddleware(
               {
                 transactions: result.transactions.map(serializeTransaction),
                 recurringRules: result.recurringRules.map(serializeRecurringRule),
+                ...(result.historicalRollups ? { historicalRollups: result.historicalRollups } : {}),
               },
               `rpc:${request.action}`,
             );
@@ -302,6 +408,7 @@ export function createFinanceApiMiddleware(
               {
                 transactions: result.transactions.map(serializeTransaction),
                 recurringRules: result.recurringRules.map(serializeRecurringRule),
+                ...(result.historicalRollups ? { historicalRollups: result.historicalRollups } : {}),
               },
               `rpc:${request.action}`,
             );
@@ -317,6 +424,7 @@ export function createFinanceApiMiddleware(
               {
                 transactions: result.transactions.map(serializeTransaction),
                 recurringRules: result.recurringRules.map(serializeRecurringRule),
+                ...(result.historicalRollups ? { historicalRollups: result.historicalRollups } : {}),
               },
               `rpc:${request.action}`,
             );
@@ -331,6 +439,7 @@ export function createFinanceApiMiddleware(
               {
                 transactions: result.transactions.map(serializeTransaction),
                 recurringRules: result.recurringRules.map(serializeRecurringRule),
+                ...(result.historicalRollups ? { historicalRollups: result.historicalRollups } : {}),
               },
               `rpc:${request.action}`,
             );
@@ -346,12 +455,17 @@ export function createFinanceApiMiddleware(
 
           case 'updateAccount': {
             const id = request.payload.id;
-            const { openingDate: rawOpeningDate, ...restChanges } = request.payload.changes as Partial<
-              Omit<SerializedAccountConfig, 'id'>
-            >;
+            const {
+              openingDate: rawOpeningDate,
+              card: rawCard,
+              ...restChanges
+            } = request.payload.changes as Partial<Omit<SerializedAccountConfig, 'id' | 'card'>> & {
+              card?: SerializedAccountConfig['card'] | null;
+            };
             const changes: Partial<Omit<AccountConfig, 'id'>> = {
               ...restChanges,
               ...(rawOpeningDate ? { openingDate: parseLocalDate(rawOpeningDate) } : {}),
+              ...('card' in request.payload.changes ? { card: rawCard === null ? undefined : rawCard } : {}),
             };
             await repository.updateAccount(id, changes);
             respond(200, { ok: true }, `rpc:${request.action}`);
@@ -502,6 +616,26 @@ export function createFinanceApiMiddleware(
 
       respond(404, { error: 'Not found' }, 'not-found');
     } catch (error) {
+      if (error instanceof RepositoryNotFoundError) {
+        respond(404, { error: error.message }, 'not-found');
+        return;
+      }
+      if (error instanceof RepositoryConflictError) {
+        respond(409, { error: error.message }, 'conflict');
+        return;
+      }
+      if (error instanceof RepositoryValidationError) {
+        respond(400, { error: error.message }, 'validation-error');
+        return;
+      }
+
+      const sqliteCode =
+        error && typeof error === 'object' && 'code' in error ? String((error as { code?: unknown }).code) : '';
+      if (sqliteCode === 'SQLITE_CONSTRAINT_FOREIGNKEY' || sqliteCode === 'SQLITE_CONSTRAINT_PRIMARYKEY') {
+        respond(409, { error: 'Operation conflicts with existing references or record IDs' }, `sqlite:${sqliteCode}`);
+        return;
+      }
+
       const durationMs = Number(process.hrtime.bigint() - startHr) / 1_000_000;
       const roundedMs = Math.round(durationMs * 100) / 100;
       logger.error(
@@ -511,6 +645,20 @@ export function createFinanceApiMiddleware(
       sendJson(res, 500, { error: 'Internal server error' });
     }
   };
+
+  return Object.assign(middleware, {
+    close: () => {
+      if (conn) {
+        try {
+          conn.sqlite.close();
+        } catch (err) {
+          logger.warn('Failed to close SQLite connection cleanly:', err);
+        }
+        conn = null;
+        repo = null;
+      }
+    },
+  });
 }
 
 export interface FinanceApiPluginOptions {

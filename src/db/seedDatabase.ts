@@ -61,7 +61,9 @@ export function resetAndSeedWorkspace(
   const endTimer = seedLogger?.time(`Seed workspace "${workspaceId}"`);
 
   const runSeed = conn.sqlite.transaction(() => {
-    // Delete existing workspace (cascades to all child tables)
+    // Delete dependent tables explicitly before deleting workspace to avoid relying on sibling FK cascade order
+    conn.db.delete(schema.transactions).where(eq(schema.transactions.workspaceId, workspaceId)).run();
+    conn.db.delete(schema.recurringRules).where(eq(schema.recurringRules.workspaceId, workspaceId)).run();
     conn.db.delete(schema.workspaces).where(eq(schema.workspaces.id, workspaceId)).run();
 
     // 1. Insert workspace row

@@ -29,13 +29,16 @@ export function RecurringField({
     <div className="sm:col-span-2 rounded-xl border border-border/80 bg-foreground/5 p-4 space-y-3">
       <div className="flex items-center justify-between">
         <div className="space-y-0.5">
-          <div className="text-sm font-medium text-foreground flex items-center gap-2">
+          <Label
+            htmlFor="tx-repeat-monthly"
+            className="text-sm font-medium text-foreground flex items-center gap-2 cursor-pointer"
+          >
             <Repeat className="w-4 h-4 text-theme-cyan" />
             <span>{t('transactions.repeatMonthly')}</span>
-          </div>
+          </Label>
           <p className="text-xs text-muted-foreground">{t('transactions.repeatMonthlyDesc')}</p>
         </div>
-        <Switch checked={isRecurring} onCheckedChange={onRecurringChange} />
+        <Switch id="tx-repeat-monthly" checked={isRecurring} onCheckedChange={onRecurringChange} />
       </div>
 
       {isRecurring && (

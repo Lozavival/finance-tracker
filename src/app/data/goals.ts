@@ -65,8 +65,10 @@ export function calculateMonthlyBudget(
   let actualIncome = 0;
   for (const t of monthTransactions) {
     if (t.direction === 'income' && !t.transferId) {
-      const val = convertCents(t.value, t.currency, targetCurrency, exchangeRate) ?? t.value;
-      actualIncome += val;
+      const val = convertCents(t.value, t.currency, targetCurrency, exchangeRate);
+      if (val !== null) {
+        actualIncome += val;
+      }
     }
   }
 
@@ -85,10 +87,13 @@ export function calculateMonthlyBudget(
 
   for (const t of monthTransactions) {
     if (t.direction === 'expense' && !t.transferId) {
-      const val = convertCents(t.value, t.currency, targetCurrency, exchangeRate) ?? t.value;
+      const val = convertCents(t.value, t.currency, targetCurrency, exchangeRate);
+      if (val === null) continue;
       totalExpenses += val;
       // Determine which goal category this transaction belongs to
-      const targetCatId = goalsConfig.typeMappings[t.typeId] || t.typeId;
+      const targetCatId = Object.prototype.hasOwnProperty.call(goalsConfig.typeMappings, t.typeId)
+        ? goalsConfig.typeMappings[t.typeId]
+        : t.typeId;
       const list = categoryTransactionsMap.get(targetCatId);
       if (list) {
         list.push(t);
@@ -112,13 +117,33 @@ export function calculateMonthlyBudget(
     }
   }
 
-  const categorySummaries: CategoryBudgetSummary[] = goalsConfig.categories.map(cat => {
+  // Allocate category budgets in integer cents; use largest-remainder allocation when percentages total 100%
+  const totalPct = goalsConfig.categories.reduce((sum, c) => sum + c.percentage, 0);
+  const rawBudgets = goalsConfig.categories.map(cat => (budgetBase * cat.percentage) / 100);
+  const allocatedBudgets = rawBudgets.map(val => Math.floor(val));
+  if (Math.abs(totalPct - 100) < 1e-6 && goalsConfig.categories.length > 0) {
+    const remainder = budgetBase - allocatedBudgets.reduce((sum, b) => sum + b, 0);
+    if (remainder > 0) {
+      const byFraction = rawBudgets
+        .map((val, idx) => ({ idx, frac: val - Math.floor(val) }))
+        .sort((a, b) => b.frac - a.frac || a.idx - b.idx);
+      for (let i = 0; i < remainder; i++) {
+        allocatedBudgets[byFraction[i % byFraction.length].idx] += 1;
+      }
+    }
+  } else {
+    for (let i = 0; i < rawBudgets.length; i++) {
+      allocatedBudgets[i] = Math.round(rawBudgets[i]);
+    }
+  }
+
+  const categorySummaries: CategoryBudgetSummary[] = goalsConfig.categories.map((cat, idx) => {
     const txs = categoryTransactionsMap.get(cat.id) || [];
     const spent = txs.reduce((sum, tx) => {
-      const val = convertCents(tx.value, tx.currency, targetCurrency, exchangeRate) ?? tx.value;
-      return sum + val;
+      const val = convertCents(tx.value, tx.currency, targetCurrency, exchangeRate);
+      return val !== null ? sum + val : sum;
     }, 0);
-    const budgeted = Math.round((budgetBase * cat.percentage) / 100);
+    const budgeted = allocatedBudgets[idx] ?? 0;
     const remaining = budgeted - spent;
     const percentageUsed = budgeted > 0 ? (spent / budgeted) * 100 : 0;
 

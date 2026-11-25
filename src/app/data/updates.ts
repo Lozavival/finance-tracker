@@ -42,7 +42,7 @@ export interface UpdateCheckResult {
   checkedAt: string;
 }
 
-export type UpdateCheckErrorCode = 'OFFLINE' | 'TIMEOUT' | 'HTTP_ERROR' | 'INVALID_RESPONSE' | 'UNKNOWN';
+export type UpdateCheckErrorCode = 'OFFLINE' | 'TIMEOUT' | 'ABORTED' | 'HTTP_ERROR' | 'INVALID_RESPONSE' | 'UNKNOWN';
 
 export class UpdateCheckFetchError extends Error {
   readonly code: UpdateCheckErrorCode;
@@ -52,6 +52,26 @@ export class UpdateCheckFetchError extends Error {
     this.name = 'UpdateCheckFetchError';
     this.code = code;
   }
+}
+
+function sanitizeReleaseUrl(rawUrl: unknown): string {
+  if (typeof rawUrl !== 'string') return GITHUB_RELEASES_PAGE_URL;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return GITHUB_RELEASES_PAGE_URL;
+  try {
+    const parsed = new URL(trimmed);
+    const expectedPrefix = `/${GITHUB_REPO_OWNER}/${GITHUB_REPO_NAME}/`;
+    if (
+      parsed.protocol === 'https:' &&
+      parsed.hostname.toLowerCase() === 'github.com' &&
+      parsed.pathname.startsWith(expectedPrefix)
+    ) {
+      return parsed.toString();
+    }
+  } catch {
+    // fallback below
+  }
+  return GITHUB_RELEASES_PAGE_URL;
 }
 
 const SEMVER_REGEX = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+([0-9A-Za-z.-]+))?$/;
@@ -169,8 +189,7 @@ export function selectLatestRelease(
 
     const tagName = r.tag_name.trim();
     const name = typeof r.name === 'string' && r.name.trim().length > 0 ? r.name.trim() : tagName;
-    const htmlUrl =
-      typeof r.html_url === 'string' && r.html_url.trim().length > 0 ? r.html_url.trim() : GITHUB_RELEASES_PAGE_URL;
+    const htmlUrl = sanitizeReleaseUrl(r.html_url);
     const publishedAt = typeof r.published_at === 'string' ? r.published_at : null;
 
     candidates.push({
@@ -201,19 +220,26 @@ export async function checkForAppUpdates(options?: {
   const includePrereleases = options?.includePrereleases ?? false;
   const timeoutMs = options?.timeoutMs ?? 5000;
 
+  if (options?.signal?.aborted) {
+    throw new UpdateCheckFetchError('ABORTED', 'Request aborted');
+  }
+
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     throw new UpdateCheckFetchError('OFFLINE', 'Connection offline');
   }
 
   const controller = new AbortController();
+  let timedOut = false;
   const timer = setTimeout(() => {
+    timedOut = true;
     controller.abort(new UpdateCheckFetchError('TIMEOUT', 'Request timed out'));
   }, timeoutMs);
 
+  const onExternalAbort = () => {
+    controller.abort(new UpdateCheckFetchError('ABORTED', 'Request aborted'));
+  };
   if (options?.signal) {
-    options.signal.addEventListener('abort', () => {
-      controller.abort(options.signal?.reason);
-    });
+    options.signal.addEventListener('abort', onExternalAbort, { once: true });
   }
 
   updatesLogger.debug('Checking for application updates on GitHub Releases...', {
@@ -263,12 +289,16 @@ export async function checkForAppUpdates(options?: {
       throw err;
     }
 
+    if (timedOut) {
+      throw new UpdateCheckFetchError('TIMEOUT', 'Request timed out');
+    }
+
     if (controller.signal.aborted) {
       const reason = controller.signal.reason;
       if (reason instanceof UpdateCheckFetchError) {
         throw reason;
       }
-      throw new UpdateCheckFetchError('TIMEOUT', 'Request timed out');
+      throw new UpdateCheckFetchError('ABORTED', 'Request aborted');
     }
 
     if (
@@ -281,6 +311,7 @@ export async function checkForAppUpdates(options?: {
     throw new UpdateCheckFetchError('UNKNOWN', err instanceof Error ? err.message : 'Unknown network error');
   } finally {
     clearTimeout(timer);
+    options?.signal?.removeEventListener('abort', onExternalAbort);
   }
 }
 

@@ -91,7 +91,11 @@ export function findMatchRanges(text: string, tokens: string[]): MatchRange[] {
 
       const foldedEnd = matchIndex + token.length - 1;
       const origStartCharIdx = foldedIndexToOriginal[matchIndex];
-      const origEndCharIdx = foldedIndexToOriginal[foldedEnd];
+      let origEndCharIdx = foldedIndexToOriginal[foldedEnd];
+      // Include trailing combining diacritics (whose folded representation is empty)
+      while (origEndCharIdx + 1 < originalChars.length && foldText(originalChars[origEndCharIdx + 1]) === '') {
+        origEndCharIdx += 1;
+      }
 
       // Convert char array indices to string slice positions
       let strStart = 0;
@@ -146,8 +150,8 @@ export function compareSearchOrder(today: Date): (a: Transaction, b: Transaction
     }
 
     if (!aIsFuture) {
-      // Past transactions: newest first
-      return bTime - aTime || b.id.localeCompare(a.id);
+      // Past transactions: newest first (tie-break ascending by id matching SQLite)
+      return bTime - aTime || a.id.localeCompare(b.id);
     } else {
       // Future transactions: closest first
       return aTime - bTime || a.id.localeCompare(b.id);
@@ -202,21 +206,24 @@ export function collapseSearchResults(transactions: Transaction[]): SearchResult
 
     existing.count += 1;
 
-    // For installments, we want representative to have total accrual value if possible
+    // For installments, show accrual style (-1) only once all legs of the group are present
     if (kind === 'installments' && tx.installment) {
-      // If representative isn't already accumulating, we can update or keep the first one
       if (existing.count === 1) {
         existing.representative = {
           ...tx,
           installment: {
             ...tx.installment,
-            number: -1, // Accrual style
+            number: existing.count === tx.installment.total ? -1 : tx.installment.number,
           },
         };
       } else {
         existing.representative = {
           ...existing.representative,
           value: existing.representative.value + tx.value,
+          installment: {
+            ...existing.representative.installment!,
+            number: existing.count === tx.installment.total ? -1 : existing.representative.installment!.number,
+          },
         };
       }
     } else if (kind === 'transfer' && tx.direction === 'expense') {

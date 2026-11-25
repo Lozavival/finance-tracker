@@ -160,5 +160,46 @@ describe('Credit Card Statements Engine', () => {
       expect(usage.used).toBe(100000);
       expect(usage.available).toBe(400000);
     });
+
+    it('separates multi-currency statements and converts foreign charges in getCardUsage', () => {
+      const settings = createTestSettings({
+        exchangeRate: { rate: 5.0, lastUpdated: '2026-04-01T00:00:00Z', source: 'manual' },
+      });
+      const today = parseLocalDate('2026-04-10');
+
+      const txs: Transaction[] = [
+        {
+          id: 'tx-usd',
+          date: parseLocalDate('2026-04-05'),
+          description: 'USD Charge',
+          typeId: 'food',
+          direction: 'expense',
+          value: 10000, // $100.00
+          currency: 'USD',
+          accountId: 'test-credit-card',
+          paymentMethodId: 'credit-card',
+        },
+        {
+          id: 'tx-brl',
+          date: parseLocalDate('2026-04-06'),
+          description: 'BRL Charge',
+          typeId: 'food',
+          direction: 'expense',
+          value: 50000, // R$500.00 -> $100.00 at rate 5.0
+          currency: 'BRL',
+          accountId: 'test-credit-card',
+          paymentMethodId: 'credit-card',
+        },
+      ];
+
+      const statements = buildStatements(txs, settings, today);
+      const cardStatements = statements.filter(s => s.accountId === 'test-credit-card');
+      expect(cardStatements).toHaveLength(2);
+      expect(cardStatements.map(s => s.currency).sort()).toEqual(['BRL', 'USD']);
+
+      const usage = getCardUsage(statements, 'test-credit-card', settings);
+      expect(usage.used).toBe(20000); // $100 + $100
+      expect(usage.available).toBe(480000);
+    });
   });
 });

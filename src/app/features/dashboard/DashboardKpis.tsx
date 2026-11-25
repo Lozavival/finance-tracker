@@ -260,9 +260,15 @@ export function DashboardKpisSection({ kpis, alerts }: DashboardKpisProps) {
             role="button"
             tabIndex={0}
             aria-label={t('dashboard.financialSignals')}
+            onKeyDown={e => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setPopoverOpen(prev => !prev);
+              }
+            }}
             className="p-6 bg-foreground/5 backdrop-blur-xl border border-theme-orange/30 
                        hover:shadow-[0_0_25px_var(--shadow-glow-orange)] hover:border-theme-orange/50 
-                       transition-all duration-300 relative overflow-hidden group cursor-pointer text-left select-none"
+                       transition-all duration-300 relative overflow-hidden group cursor-pointer text-left select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <div className="flex items-center justify-between mb-4">
               <div className="w-11 h-11 rounded-xl bg-theme-orange/15 border border-theme-orange/30 flex items-center justify-center text-theme-orange">

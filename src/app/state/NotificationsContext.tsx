@@ -106,10 +106,16 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     saveStoredAlertState(alertState);
   }, [alertState]);
 
-  // Periodic pruning of alertState and activity on mount
+  // Periodic pruning of alertState and activity on mount & cleanup sync timer on unmount
   useEffect(() => {
     const now = new Date();
     setAlertState(prev => pruneAlertState(prev, now));
+    return () => {
+      if (syncDebounceTimerRef.current) {
+        clearTimeout(syncDebounceTimerRef.current);
+        syncDebounceTimerRef.current = null;
+      }
+    };
   }, []);
 
   const logActivity = useCallback((level: ActivityEntry['level'], messageKey: string, params?: TranslationParams) => {
@@ -203,25 +209,30 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
         });
       },
       successWhen: (persisted: Promise<boolean>, key: TranslationKey, opts?: NotifyOptions) => {
-        void persisted.then(success => {
-          if (success) {
-            if (opts?.log !== false) {
-              logActivity('success', key, opts?.params);
+        void persisted.then(
+          success => {
+            if (success) {
+              if (opts?.log !== false) {
+                logActivity('success', key, opts?.params);
+              }
+              if (prefsRef.current.successToasts) {
+                toast.success(t(key, opts?.params), {
+                  id: opts?.id,
+                  duration: opts?.durationMs ?? DEFAULT_TOAST_DURATION,
+                  action: opts?.action
+                    ? {
+                        label: opts.action.label,
+                        onClick: opts.action.onClick,
+                      }
+                    : undefined,
+                });
+              }
             }
-            if (prefsRef.current.successToasts) {
-              toast.success(t(key, opts?.params), {
-                id: opts?.id,
-                duration: opts?.durationMs ?? DEFAULT_TOAST_DURATION,
-                action: opts?.action
-                  ? {
-                      label: opts.action.label,
-                      onClick: opts.action.onClick,
-                    }
-                  : undefined,
-              });
-            }
-          }
-        });
+          },
+          err => {
+            notifLogger.warn(`Deferred notification promise rejected for [${key}]:`, err);
+          },
+        );
       },
     }),
     [t, logActivity],

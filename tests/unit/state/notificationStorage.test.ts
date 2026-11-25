@@ -118,5 +118,39 @@ describe('Notification Storage Engine', () => {
       saveStoredAlertState(state);
       expect(loadStoredAlertState()).toEqual(state);
     });
+
+    it('sanitizes malformed nested shapes in preferences, activity, and alert state', () => {
+      mockStorage.setItem(
+        'finance-tracker_notifications_prefs',
+        JSON.stringify({
+          successToasts: 'not-a-bool',
+          budgetWarningPercent: 'NaN',
+          alertKinds: null,
+        }),
+      );
+      expect(loadStoredPreferences()).toEqual(DEFAULT_NOTIFICATION_PREFERENCES);
+
+      mockStorage.setItem(
+        'finance-tracker_notifications_activity',
+        JSON.stringify([
+          { id: 'bad' },
+          { id: 'good', level: 'success', messageKey: 'k', createdAt: '2026-01-01T00:00:00Z' },
+        ]),
+      );
+      expect(loadStoredActivity()).toEqual([
+        { id: 'good', level: 'success', messageKey: 'k', createdAt: '2026-01-01T00:00:00Z' },
+      ]);
+
+      mockStorage.setItem(
+        'finance-tracker_notifications_alerts',
+        JSON.stringify({
+          bad: 'not-an-object',
+          valid: { firstSeenAt: '2026-01-01T00:00:00Z' },
+        }),
+      );
+      expect(loadStoredAlertState()).toEqual({
+        valid: { firstSeenAt: '2026-01-01T00:00:00Z' },
+      });
+    });
   });
 });

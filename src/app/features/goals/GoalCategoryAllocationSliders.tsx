@@ -129,24 +129,26 @@ export function GoalCategoryAllocationSliders({
                       <span className="text-xs text-muted-foreground font-semibold">{currencySymbol}</span>
                       <Input
                         type="number"
+                        aria-label={cat.name}
                         min={0}
                         max={numericReferenceIncome}
                         step={100}
                         value={currentCurrency}
                         onChange={e => onCategoryDollarInputChange(cat.id, e.target.value)}
-                        className="w-24 h-8 text-right text-sm font-semibold border-border bg-foreground/5 text-foreground rounded-lg p-1.5 outline-none focus:border-theme-cyan"
+                        className="w-24 h-8 text-right text-sm font-semibold tabular-nums border-border bg-foreground/5 text-foreground rounded-lg p-1.5 outline-none focus:border-theme-cyan"
                       />
                     </div>
                   ) : (
                     <div className="flex items-center gap-1 shrink-0">
                       <Input
                         type="number"
+                        aria-label={cat.name}
                         min={0}
                         max={100}
                         step={0.5}
                         value={cat.percentage}
                         onChange={e => onCategoryPercentInputChange(cat.id, e.target.value)}
-                        className="w-16 h-8 text-center text-sm font-semibold border-border bg-foreground/5 text-foreground rounded-lg p-1 outline-none focus:border-theme-cyan"
+                        className="w-16 h-8 text-center text-sm font-semibold tabular-nums border-border bg-foreground/5 text-foreground rounded-lg p-1 outline-none focus:border-theme-cyan"
                       />
                       <span className="text-xs text-muted-foreground font-medium">%</span>
                     </div>

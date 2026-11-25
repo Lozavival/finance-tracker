@@ -2,24 +2,27 @@ import { useState } from 'react';
 import { type Transaction, type TransactionDraft, type EditingTarget } from '@/data/transactions';
 import { useFinance, findTransferLegs, findInstallmentSeries, findRecurringSeries } from './FinanceContext';
 import { useNotify } from './NotificationsContext';
+import { useI18n } from '@/i18n';
 import { logger } from '@/lib/logger';
 
 const actionsLogger = logger.child('TransactionActions');
 
-function describeDraft(draft: TransactionDraft): string {
-  if (draft.kind === 'transfer') {
-    return 'Transfer';
-  }
-  return draft.transaction.description || 'Transaction';
-}
-
 export function useTransactionActions() {
-  const { transactions, saveTransactionDraft, deleteTransactionTarget } = useFinance();
+  const { transactions, loadedFromDate, ensureTransactionsLoaded, saveTransactionDraft, deleteTransactionTarget } =
+    useFinance();
   const notify = useNotify();
+  const { t } = useI18n();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingTarget, setEditingTarget] = useState<EditingTarget | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Transaction | null>(null);
   const [initialRecurring, setInitialRecurring] = useState(false);
+
+  function describeDraft(draft: TransactionDraft): string {
+    if (draft.kind === 'transfer') {
+      return t('common.transfer');
+    }
+    return draft.transaction.description || t('common.transaction');
+  }
 
   function openAddDialog(options?: { recurring?: boolean }) {
     actionsLogger.debug('openAddDialog', options);
@@ -28,11 +31,31 @@ export function useTransactionActions() {
     setDialogOpen(true);
   }
 
-  function openEditDialog(transaction: Transaction) {
+  async function openEditDialog(transaction: Transaction) {
     setInitialRecurring(false);
-    const legs = findTransferLegs(transactions, transaction);
-    const series = findInstallmentSeries(transactions, transaction);
-    const recurringSeries = findRecurringSeries(transactions, transaction);
+    let sourceTransactions = transactions;
+    const isGrouped = Boolean(transaction.transferId || transaction.installment || transaction.recurring);
+
+    if (isGrouped && loadedFromDate) {
+      const legs = findTransferLegs(sourceTransactions, transaction);
+      const series = findInstallmentSeries(sourceTransactions, transaction);
+      const recurringSeries = findRecurringSeries(sourceTransactions, transaction);
+      const incompleteTransfer = Boolean(transaction.transferId && !legs);
+      const incompleteInstallment = Boolean(
+        transaction.installment && (!series || series.length < transaction.installment.total),
+      );
+      const incompleteRecurring = Boolean(
+        transaction.recurring &&
+        (!recurringSeries || (transaction.recurring.total && recurringSeries.length < transaction.recurring.total)),
+      );
+      if (incompleteTransfer || incompleteInstallment || incompleteRecurring) {
+        sourceTransactions = await ensureTransactionsLoaded(null);
+      }
+    }
+
+    const legs = findTransferLegs(sourceTransactions, transaction);
+    const series = findInstallmentSeries(sourceTransactions, transaction);
+    const recurringSeries = findRecurringSeries(sourceTransactions, transaction);
     let target: EditingTarget;
     if (legs) {
       target = { kind: 'transfer', outgoing: legs.outgoing, incoming: legs.incoming };

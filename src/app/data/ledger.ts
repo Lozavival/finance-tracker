@@ -59,12 +59,13 @@ export function buildCashMovements(
 
       const rollupDelta = historicalRollups?.[`${acc.id}:${curr}`] ?? 0;
       if (rollupDelta !== 0) {
+        const rollupDay = rollupDate ? addDays(rollupDate, -1) : acc.openingDate;
         movements.push({
           id: `rollup-${acc.id}-${curr}`,
           accountId: acc.id,
           account: acc.id,
           currency: curr,
-          date: rollupDate && rollupDate.getTime() > acc.openingDate.getTime() ? rollupDate : acc.openingDate,
+          date: rollupDay.getTime() > acc.openingDate.getTime() ? rollupDay : acc.openingDate,
           amount: rollupDelta,
           kind: 'opening',
           description: 'Historical Balance Rollup',
@@ -162,11 +163,16 @@ export function buildLedgers(movements: CashMovement[], settings: Settings): Rec
 
   for (const m of sortedMovements) {
     const pocketKey = `${m.accountId}:${m.currency}`;
-    if (ledgers[pocketKey]) {
-      ledgers[pocketKey].movements.push(m);
-    } else if (ledgers[m.accountId]) {
-      ledgers[m.accountId].movements.push(m);
+    if (!ledgers[pocketKey]) {
+      ledgers[pocketKey] = {
+        accountId: m.accountId,
+        account: m.accountId,
+        currency: m.currency,
+        movements: [],
+        points: [],
+      };
     }
+    ledgers[pocketKey].movements.push(m);
   }
 
   const distinctLedgers = new Set(Object.values(ledgers));
@@ -193,8 +199,7 @@ export function getAccountLedger(
   currency?: SupportedCurrency,
 ): AccountLedger | undefined {
   if (currency) {
-    const key = `${accountId}:${currency}`;
-    if (ledgers[key]) return ledgers[key];
+    return ledgers[`${accountId}:${currency}`];
   }
   return ledgers[accountId];
 }
@@ -270,17 +275,17 @@ export function getAccountForecast(ledger: AccountLedger, today: Date, horizonEn
 
   let lowestBal = current;
   let lowestDate = today;
-  let firstNegative: Date | undefined;
+  let firstNegative: Date | undefined = current < 0 ? today : undefined;
 
-  let runBal = current;
-  for (const m of upcoming) {
-    runBal += m.amount;
-    if (runBal < lowestBal) {
-      lowestBal = runBal;
-      lowestDate = m.date;
+  for (const pt of ledger.points) {
+    const ptTime = pt.date.getTime();
+    if (ptTime <= today.getTime() || ptTime > horizonEnd.getTime()) continue;
+    if (pt.balance < lowestBal) {
+      lowestBal = pt.balance;
+      lowestDate = pt.date;
     }
-    if (runBal < 0 && !firstNegative) {
-      firstNegative = m.date;
+    if (pt.balance < 0 && !firstNegative) {
+      firstNegative = pt.date;
     }
   }
 

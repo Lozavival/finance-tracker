@@ -90,6 +90,22 @@ export function AppUpdatesProvider({
   const includePrereleasesRef = useRef(includePrereleases);
   includePrereleasesRef.current = includePrereleases;
   const userToggledChannelRef = useRef(false);
+  const mountedRef = useRef(true);
+  const requestIdRef = useRef(0);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const startupStartedRef = useRef(false);
+  const notifyRef = useRef(notify);
+  notifyRef.current = notify;
+  const tRef = useRef(t);
+  tRef.current = t;
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      abortControllerRef.current?.abort();
+    };
+  }, []);
 
   const setIncludePrereleases = useCallback((next: boolean) => {
     userToggledChannelRef.current = true;
@@ -117,6 +133,11 @@ export function AppUpdatesProvider({
       const silent = options?.silent ?? false;
       const effectiveIncludePrereleases = options?.includePrereleasesOverride ?? includePrereleasesRef.current;
 
+      abortControllerRef.current?.abort();
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+      const requestId = ++requestIdRef.current;
+
       setIsChecking(true);
       if (!silent) {
         setError(null);
@@ -126,7 +147,12 @@ export function AppUpdatesProvider({
         const result = await checkForAppUpdates({
           currentVersion,
           includePrereleases: effectiveIncludePrereleases,
+          signal: controller.signal,
         });
+
+        if (!mountedRef.current || requestId !== requestIdRef.current) {
+          return null;
+        }
 
         setCachedReleases(result.releases);
         setLastCheckedAt(result.checkedAt);
@@ -134,21 +160,28 @@ export function AppUpdatesProvider({
 
         if (result.updateAvailable && result.latestRelease) {
           const releaseUrl = result.latestRelease.htmlUrl;
-          notify.info('settings.updates.updateAvailableToast', {
+          notifyRef.current.info('settings.updates.updateAvailableToast', {
             id: 'update-check-status',
             durationMs: 8000,
             params: { version: result.latestRelease.version },
             action: {
-              label: t('settings.updates.viewRelease'),
+              label: tRef.current('settings.updates.viewRelease'),
               onClick: () => {
                 if (typeof window !== 'undefined') {
-                  window.open(releaseUrl, '_blank', 'noopener,noreferrer');
+                  try {
+                    const parsed = new URL(releaseUrl);
+                    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+                      window.open(parsed.toString(), '_blank', 'noopener,noreferrer');
+                    }
+                  } catch {
+                    // ignore invalid release URL
+                  }
                 }
               },
             },
           });
         } else if (!silent) {
-          notify.success('settings.updates.upToDateToast', {
+          notifyRef.current.success('settings.updates.upToDateToast', {
             id: 'update-check-status',
             params: { version: currentVersion },
           });
@@ -156,11 +189,14 @@ export function AppUpdatesProvider({
 
         return result;
       } catch (err) {
+        if (!mountedRef.current || requestId !== requestIdRef.current || controller.signal.aborted) {
+          return null;
+        }
         if (!silent) {
           const { key, params } = getUpdateCheckErrorDetails(err);
-          const errorMsg = t(key, params);
+          const errorMsg = tRef.current(key, params);
           setError(errorMsg);
-          notify.error(key, {
+          notifyRef.current.error(key, {
             id: 'update-check-status',
             params,
           });
@@ -169,17 +205,20 @@ export function AppUpdatesProvider({
         }
         return null;
       } finally {
-        setIsChecking(false);
+        if (mountedRef.current && requestId === requestIdRef.current) {
+          setIsChecking(false);
+        }
       }
     },
-    [currentVersion, notify, t],
+    [currentVersion],
   );
 
-  // Hydrate desktop preference and execute initial startup update check exclusively in Electron desktop app
+  // Hydrate desktop preference and execute initial startup update check exclusively once in Electron desktop app
   useEffect(() => {
-    if (typeof window === 'undefined' || !window.electronAPI?.isElectron) {
+    if (typeof window === 'undefined' || !window.electronAPI?.isElectron || startupStartedRef.current) {
       return;
     }
+    startupStartedRef.current = true;
 
     let cancelled = false;
 

@@ -129,7 +129,9 @@ export const COLOR_CONFIG: Record<ColorToken, ColorInfo> = {
 export const COLOR_OPTIONS = Object.values(COLOR_CONFIG);
 
 export function colorVar(colorToken: ColorToken): string {
-  return COLOR_CONFIG[colorToken]?.dotColor ?? 'var(--accent-slate-dot)';
+  return Object.prototype.hasOwnProperty.call(COLOR_CONFIG, colorToken)
+    ? COLOR_CONFIG[colorToken].dotColor
+    : 'var(--accent-slate-dot)';
 }
 
 export type TransactionTypeConfig = {
@@ -226,7 +228,13 @@ export function getAllowedPaymentMethodIds(account: AccountConfig | undefined, s
   }
   // Bank accounts (Checking, Savings): strictly non-cash methods only
   if (account.allowedPaymentMethods && account.allowedPaymentMethods.length > 0) {
-    return account.allowedPaymentMethods.filter(id => id !== 'cash');
+    return account.allowedPaymentMethods.filter(id => {
+      if (id === 'cash') return false;
+      const method = findMethod(settings, id);
+      if (!method) return false;
+      if (method.behavior === 'credit-card') return Boolean(account.card);
+      return true;
+    });
   }
   if (account.kind === 'Savings') {
     return ['bank-transfer'];
@@ -241,5 +249,7 @@ export function getAllowedPaymentMethodIds(account: AccountConfig | undefined, s
 }
 
 export function getAccountColor(colorToken: ColorToken): string {
-  return COLOR_CONFIG[colorToken]?.rawHex ?? 'var(--accent-blue-raw)';
+  return Object.prototype.hasOwnProperty.call(COLOR_CONFIG, colorToken)
+    ? COLOR_CONFIG[colorToken].rawHex
+    : 'var(--accent-blue-raw)';
 }

@@ -101,8 +101,11 @@ export function PaymentMethodDialog({ open, onOpenChange, method, onSave }: Paym
 
           <div className="space-y-5 p-6 overflow-y-auto flex-1 min-h-0 custom-scrollbar">
             <div className="space-y-2">
-              <Label className="text-foreground">{t('settings.methods.methodName')}</Label>
+              <Label htmlFor="payment-method-name" className="text-foreground">
+                {t('settings.methods.methodName')}
+              </Label>
               <Input
+                id="payment-method-name"
                 value={name}
                 onChange={e => setName(e.target.value)}
                 placeholder={t('settings.methods.namePlaceholder')}

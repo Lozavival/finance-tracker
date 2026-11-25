@@ -42,6 +42,24 @@ export function GlobalSearch({ className }: GlobalSearchProps) {
   const [open, setOpen] = useState(false);
   const [mobileExpanded, setMobileExpanded] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const focusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const scheduleFocus = () => {
+    if (focusTimerRef.current) clearTimeout(focusTimerRef.current);
+    focusTimerRef.current = setTimeout(() => {
+      focusTimerRef.current = null;
+      inputRef.current?.focus();
+    }, 50);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (focusTimerRef.current) {
+        clearTimeout(focusTimerRef.current);
+        focusTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const { status, transactions, totalCount, tokens } = useTransactionSearch(query, {
     limit: 200,
@@ -56,24 +74,24 @@ export function GlobalSearch({ className }: GlobalSearchProps) {
     return collapseSearchResults(transactions).slice(0, 5);
   }, [transactions]);
 
-  // Global keyboard shortcuts: ⌘K / Ctrl+K and '/' (when not focused in an input/textarea)
+  // Global keyboard shortcuts: ⌘K / Ctrl+K and '/' (when not focused in an input/textarea/select)
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         if (isPhone) setMobileExpanded(true);
-        setTimeout(() => inputRef.current?.focus(), 50);
+        scheduleFocus();
         setOpen(true);
         return;
       }
 
-      if (e.key === '/' && !open) {
+      if (e.key === '/' && !open && !e.ctrlKey && !e.metaKey && !e.altKey) {
         const activeTag = document.activeElement?.tagName.toLowerCase();
         const isEditable = (document.activeElement as HTMLElement)?.isContentEditable;
-        if (activeTag !== 'input' && activeTag !== 'textarea' && !isEditable) {
+        if (activeTag !== 'input' && activeTag !== 'textarea' && activeTag !== 'select' && !isEditable) {
           e.preventDefault();
           if (isPhone) setMobileExpanded(true);
-          setTimeout(() => inputRef.current?.focus(), 50);
+          scheduleFocus();
           setOpen(true);
         }
       }
@@ -113,7 +131,7 @@ export function GlobalSearch({ className }: GlobalSearchProps) {
         aria-label={t('search.open')}
         onClick={() => {
           setMobileExpanded(true);
-          setTimeout(() => inputRef.current?.focus(), 50);
+          scheduleFocus();
         }}
         className="size-9 rounded-lg bg-foreground/5 border border-border hover:border-theme-cyan/50 hover:shadow-[0_0_15px_var(--shadow-glow-cyan)] transition-all shrink-0"
       >
@@ -150,12 +168,16 @@ export function GlobalSearch({ className }: GlobalSearchProps) {
                   }}
                   onKeyDown={e => {
                     if (e.key === 'Enter') {
-                      e.preventDefault();
-                      // If an account is matched as the sole result, navigate to it; otherwise open full search
-                      if (matchedAccounts.length > 0 && previewGroups.length === 0) {
-                        handleSelectAccount(matchedAccounts[0].account.id);
-                      } else {
-                        handleSelectSeeAll();
+                      const hasSelectedItem = Boolean(
+                        document.querySelector('[cmdk-item][aria-selected="true"], [cmdk-item][data-selected="true"]'),
+                      );
+                      if (!hasSelectedItem) {
+                        e.preventDefault();
+                        if (matchedAccounts.length > 0 && previewGroups.length === 0) {
+                          handleSelectAccount(matchedAccounts[0].account.id);
+                        } else {
+                          handleSelectSeeAll();
+                        }
                       }
                     } else if (e.key === 'Escape') {
                       setOpen(false);
@@ -325,10 +347,11 @@ export function GlobalSearch({ className }: GlobalSearchProps) {
 
             {query.trim().length >= SEARCH_MIN_LENGTH && (
               <div className="border-t border-border/60 p-2 bg-foreground/5">
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
                   onClick={handleSelectSeeAll}
-                  className="w-full flex items-center justify-between px-3 py-2 text-xs rounded-lg text-theme-cyan hover:bg-theme-cyan/10 transition-colors font-medium cursor-pointer"
+                  className="w-full h-auto flex items-center justify-between px-3 py-2 text-xs rounded-lg text-theme-cyan hover:text-theme-cyan hover:bg-theme-cyan/10 transition-colors font-medium cursor-pointer"
                 >
                   <span className="flex items-center gap-1.5 truncate">
                     <Search className="w-3.5 h-3.5 shrink-0" />
@@ -339,7 +362,7 @@ export function GlobalSearch({ className }: GlobalSearchProps) {
                   <span className="flex items-center gap-1 shrink-0 text-muted-foreground text-[10px]">
                     <ArrowRight className="w-3 h-3 text-theme-cyan" />
                   </span>
-                </button>
+                </Button>
               </div>
             )}
           </PopoverContent>

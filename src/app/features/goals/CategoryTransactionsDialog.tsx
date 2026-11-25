@@ -4,9 +4,11 @@ import { type Transaction } from '@/data/transactions';
 import { type GoalCategory } from '@/data/goals';
 import { formatRowDate } from '@/data/dates';
 import { COLOR_CONFIG } from '@/data/settings';
+import { convertCents } from '@/data/currency';
 import { getIcon } from '@/data/icons';
 import { ArrowUpRight } from 'lucide-react';
 import { useI18n } from '@/i18n';
+import { useSettings } from '@/state/SettingsContext';
 
 type CategoryTransactionsDialogProps = {
   open: boolean;
@@ -23,16 +25,21 @@ export function CategoryTransactionsDialog({
   transactions,
   monthLabel,
 }: CategoryTransactionsDialogProps) {
-  const { t, formatCents, locale } = useI18n();
+  const { t, formatCents, locale, currency } = useI18n();
+  const { settings } = useSettings();
   if (!category) return null;
 
   const colorConfig = COLOR_CONFIG[category.color] ?? COLOR_CONFIG.blue;
   const CategoryIcon = getIcon(category.icon);
-  const totalSpent = transactions.reduce((acc, tr) => acc + tr.value, 0);
+  const rate = settings.exchangeRate?.rate ?? null;
+  const totalSpent = transactions.reduce((acc, tr) => {
+    const converted = convertCents(tr.value, tr.currency, currency, rate);
+    return converted !== null ? acc + converted : acc;
+  }, 0);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl max-h-[85vh] flex flex-col p-0 gap-0 bg-popover border-border">
+      <DialogContent className="max-w-xl max-h-[calc(100dvh-2rem)] flex flex-col p-0 gap-0 bg-popover border-border">
         <DialogHeader className="p-6 pb-4 border-b border-border">
           <div className="flex items-center gap-3">
             <div
@@ -77,7 +84,7 @@ export function CategoryTransactionsDialog({
                     <div className="text-xs text-muted-foreground">{formatRowDate(tx.date, locale)}</div>
                   </div>
                 </div>
-                <div className="text-sm font-semibold text-foreground flex-shrink-0 ml-4">
+                <div className="text-sm font-semibold tabular-nums text-foreground flex-shrink-0 ml-4">
                   {formatCents(tx.value, tx.currency)}
                 </div>
               </div>

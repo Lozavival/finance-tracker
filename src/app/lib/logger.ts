@@ -133,7 +133,9 @@ function safeSerialize(val: unknown, depth = 0, seen = new WeakSet()): unknown {
     seen.add(val);
 
     if (Array.isArray(val)) {
-      return val.slice(0, 20).map(item => safeSerialize(item, depth + 1, seen));
+      const arr = val.slice(0, 20).map(item => safeSerialize(item, depth + 1, seen));
+      seen.delete(val);
+      return arr;
     }
 
     const obj: Record<string, unknown> = {};
@@ -141,6 +143,7 @@ function safeSerialize(val: unknown, depth = 0, seen = new WeakSet()): unknown {
     for (const key of keys) {
       obj[key] = safeSerialize((val as Record<string, unknown>)[key], depth + 1, seen);
     }
+    seen.delete(val);
     return obj;
   }
 
@@ -162,6 +165,7 @@ let isFlushingRemote = false;
 
 function scheduleRemoteFlush(): void {
   if (typeof window === 'undefined' || typeof fetch === 'undefined') return;
+  if (currentLogLevel === 'silent') return;
   if (remoteFlushTimer) return;
   remoteFlushTimer = setTimeout(() => {
     remoteFlushTimer = null;
@@ -170,6 +174,10 @@ function scheduleRemoteFlush(): void {
 }
 
 export async function flushRemoteLogs(): Promise<void> {
+  if (remoteFlushTimer) {
+    clearTimeout(remoteFlushTimer);
+    remoteFlushTimer = null;
+  }
   if (isFlushingRemote || pendingRemoteEntries.length === 0) return;
   if (typeof window === 'undefined' || typeof fetch === 'undefined') return;
 
@@ -343,6 +351,11 @@ export const logger: ApplicationLogger = {
   getRecentLogs: (): readonly LogEntry[] => buffer.getEntries(),
   clearLogs: (): void => {
     buffer.clear();
+    pendingRemoteEntries = [];
+    if (remoteFlushTimer) {
+      clearTimeout(remoteFlushTimer);
+      remoteFlushTimer = null;
+    }
   },
   exportLogs: (): string => {
     const entries = buffer.getEntries();
@@ -408,11 +421,13 @@ export const logger: ApplicationLogger = {
     window.addEventListener('error', handleError);
     window.addEventListener('unhandledrejection', handleUnhandledRejection);
     window.addEventListener('beforeunload', handleBeforeUnload);
+    window.addEventListener('pagehide', handleBeforeUnload);
 
     return () => {
       window.removeEventListener('error', handleError);
       window.removeEventListener('unhandledrejection', handleUnhandledRejection);
       window.removeEventListener('beforeunload', handleBeforeUnload);
+      window.removeEventListener('pagehide', handleBeforeUnload);
     };
   },
 };

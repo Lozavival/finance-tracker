@@ -137,6 +137,21 @@ describe('Currency & Exchange Rate Engine', () => {
         expect((err as ExchangeRateFetchError).code).toBe('TIMEOUT');
       }
     });
+
+    it('throws INVALID_RATE for non-finite or non-positive BRL rates and ABORTED for caller abort', async () => {
+      globalThis.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ rates: { BRL: -5.2 } }),
+      } as unknown as Response);
+
+      await expect(fetchLiveExchangeRate({ timeoutMs: 1000 })).rejects.toMatchObject({ code: 'INVALID_RATE' });
+
+      const controller = new AbortController();
+      controller.abort();
+      await expect(fetchLiveExchangeRate({ signal: controller.signal, timeoutMs: 1000 })).rejects.toMatchObject({
+        code: 'ABORTED',
+      });
+    });
   });
 
   describe('exchange rate error helpers', () => {

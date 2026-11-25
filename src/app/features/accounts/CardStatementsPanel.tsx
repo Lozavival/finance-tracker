@@ -77,7 +77,7 @@ export function CardStatementsPanel({ accountId, statements }: CardStatementsPan
       <div className="mb-6 p-4 bg-background/50 rounded-lg border border-border/50">
         <div className="flex justify-between text-sm mb-2">
           <span className="text-muted-foreground">{t('accounts.limitUsage')}</span>
-          <span className="text-foreground">
+          <span className="text-foreground tabular-nums">
             {formatCents(usage.used)} / {formatCents(usage.limit)}
           </span>
         </div>
@@ -118,15 +118,17 @@ export function CardStatementsPanel({ accountId, statements }: CardStatementsPan
               {stmt.items.map(item => (
                 <div key={item.id} className="flex justify-between py-1">
                   <div className="flex min-w-0 items-center gap-3 pr-4">
-                    <span className="text-muted-foreground shrink-0">{formatShort(item.date, locale)}</span>
+                    <span className="text-muted-foreground shrink-0 tabular-nums">
+                      {formatShort(item.date, locale)}
+                    </span>
                     <span className="truncate text-muted-foreground">{item.description}</span>
                   </div>
 
                   <span
                     className={
                       item.direction === 'income'
-                        ? 'shrink-0 whitespace-nowrap text-theme-green'
-                        : 'shrink-0 whitespace-nowrap'
+                        ? 'shrink-0 whitespace-nowrap text-theme-green tabular-nums'
+                        : 'shrink-0 whitespace-nowrap tabular-nums'
                     }
                   >
                     {item.direction === 'income' ? '-' : ''}

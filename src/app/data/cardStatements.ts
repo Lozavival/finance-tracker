@@ -2,6 +2,7 @@ import { type SupportedCurrency } from '@/i18n/types';
 import { type Transaction } from './transactions';
 import { type CreditCardConfig, type Settings, findAccount, isCreditCard } from './settings';
 import { toLocalDateString } from './dates';
+import { convertCents } from './currency';
 import { logger } from '../lib/logger';
 
 const statementLogger = logger.child('CardStatements');
@@ -84,7 +85,7 @@ export function buildStatements(transactions: Transaction[], settings: Settings,
     }
 
     const dates = getStatementDates(accountDetails.card, tx.date);
-    const id = `${tx.accountId}:${toLocalDateString(dates.closingDate)}`;
+    const id = `${tx.accountId}:${tx.currency}:${toLocalDateString(dates.closingDate)}`;
 
     if (!statementMap.has(id)) {
       let status: StatementStatus = 'open';
@@ -136,10 +137,19 @@ export function getCardUsage(statements: CardStatement[], accountId: string, set
   if (!details || !details.card) return { limit: 0, used: 0, available: 0 };
 
   const limit = details.card.limit;
+  const limitCurrency = details.currencies[0] ?? 'USD';
+  const rate = settings.exchangeRate?.rate ?? null;
   let used = 0;
   for (const stmt of statements) {
     if (stmt.accountId === accountId && stmt.status !== 'paid') {
-      used += stmt.total;
+      if (stmt.currency === limitCurrency) {
+        used += stmt.total;
+      } else {
+        const converted = convertCents(stmt.total, stmt.currency, limitCurrency, rate);
+        if (converted !== null) {
+          used += converted;
+        }
+      }
     }
   }
   return { limit, used, available: Math.max(0, limit - used) };

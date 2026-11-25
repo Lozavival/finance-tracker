@@ -40,6 +40,7 @@ export function SidebarNavList({ activeItem, onItemSelect, collapsed = false }: 
             variant="ghost"
             onClick={handleClick}
             aria-label={label}
+            aria-current={isActive ? 'page' : undefined}
             className={cn(
               'h-auto w-full py-3 rounded-lg transition-all duration-300 group relative overflow-hidden',
               collapsed ? 'justify-center px-0' : 'justify-start gap-3 px-4',

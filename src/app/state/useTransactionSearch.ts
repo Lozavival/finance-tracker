@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import type { Transaction } from '@/data/transactions';
 import { getFinanceRepository } from '@/data/repository';
 import { SEARCH_MIN_LENGTH, tokenizeSearchQuery } from '@/data/search';
@@ -29,10 +29,11 @@ export function useTransactionSearch(
   const [totalCount, setTotalCount] = useState(0);
 
   const trimmed = query.trim();
-  const tokens = tokenizeSearchQuery(trimmed);
+  const tokens = useMemo(() => tokenizeSearchQuery(trimmed), [trimmed]);
 
-  // We want to re-execute search when transactions list changes (e.g. after edit/delete)
+  // Re-execute search when transactions list changes (e.g. after edit/delete)
   const transactionsVersion = finance.transactions;
+  const isTxPendingDelete = finance.isTxPendingDelete;
 
   useEffect(() => {
     if (trimmed.length < SEARCH_MIN_LENGTH) {
@@ -47,7 +48,7 @@ export function useTransactionSearch(
 
     const timer = setTimeout(async () => {
       try {
-        searchLogger.debug('Executing search query', { query: trimmed, limit });
+        searchLogger.debug('Executing search query', { queryLength: trimmed.length, limit });
         const repo = getFinanceRepository();
         const result = await repo.searchTransactions({
           text: trimmed,
@@ -56,25 +57,26 @@ export function useTransactionSearch(
         });
 
         if (!controller.signal.aborted) {
+          const visible = result.transactions.filter(tx => !isTxPendingDelete(tx.id));
+          const pendingRemovedCount = result.transactions.length - visible.length;
+          const adjustedTotal = Math.max(0, result.totalCount - pendingRemovedCount);
+
           searchLogger.debug('Search query returned results', {
-            query: trimmed,
-            count: result.transactions.length,
-            totalCount: result.totalCount,
+            count: visible.length,
+            totalCount: adjustedTotal,
           });
-          setTransactions(result.transactions);
-          setTotalCount(result.totalCount);
+          setTransactions(visible);
+          setTotalCount(adjustedTotal);
           setStatus('success');
         }
       } catch (err: unknown) {
-        if (err instanceof DOMException && err.name === 'AbortError') {
+        if (controller.signal.aborted || (err instanceof Error && err.name === 'AbortError')) {
           return;
         }
         searchLogger.error('Failed to execute transaction search:', err);
-        if (!controller.signal.aborted) {
-          setStatus('error');
-          setTransactions([]);
-          setTotalCount(0);
-        }
+        setStatus('error');
+        setTransactions([]);
+        setTotalCount(0);
       }
     }, debounceMs);
 
@@ -82,7 +84,7 @@ export function useTransactionSearch(
       clearTimeout(timer);
       controller.abort();
     };
-  }, [trimmed, limit, debounceMs, transactionsVersion]);
+  }, [trimmed, limit, debounceMs, transactionsVersion, isTxPendingDelete]);
 
   return {
     status,

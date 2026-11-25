@@ -34,12 +34,12 @@ export function CardBillSummary({ accountId, account: propAccount, statements }:
         </div>
         <div className="flex items-center gap-4 shrink-0">
           <div className="text-right">
-            <div className="text-foreground font-medium">{formatCents(0)}</div>
+            <div className="text-foreground font-medium tabular-nums">{formatCents(0)}</div>
             <div className="text-xs text-muted-foreground">{t('accounts.noOpenBill')}</div>
           </div>
           <div className="w-16">
             <ProgressBar value={pct} heightClassName="h-1.5" />
-            <div className="text-[10px] text-muted-foreground mt-1 text-right">
+            <div className="text-[10px] text-muted-foreground mt-1 text-right tabular-nums">
               {t('accounts.limitPct', { pct: String(pct) })}
             </div>
           </div>
@@ -56,7 +56,7 @@ export function CardBillSummary({ accountId, account: propAccount, statements }:
       </div>
       <div className="flex items-center gap-4 shrink-0">
         <div className="text-right">
-          <div className="text-foreground font-medium flex items-center gap-2">
+          <div className="text-foreground font-medium flex items-center gap-2 tabular-nums">
             {formatCents(stmt.total)}
             {stmt.status === 'open' && (
               <span className="text-[10px] px-1 bg-theme-cyan/20 text-theme-cyan rounded">{t('accounts.est')}</span>
@@ -68,7 +68,7 @@ export function CardBillSummary({ accountId, account: propAccount, statements }:
         </div>
         <div className="w-16">
           <ProgressBar value={pct} heightClassName="h-1.5" />
-          <div className="text-[10px] text-muted-foreground mt-1 text-right">
+          <div className="text-[10px] text-muted-foreground mt-1 text-right tabular-nums">
             {t('accounts.limitPct', { pct: String(pct) })}
           </div>
         </div>

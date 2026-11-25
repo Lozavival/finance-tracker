@@ -276,6 +276,38 @@ describe('Application Update Checker & SemVer Engine', () => {
         expect((err as UpdateCheckFetchError).code).toBe('TIMEOUT');
       }
     });
+
+    it('sanitizes untrusted html_url values to GITHUB_RELEASES_PAGE_URL', async () => {
+      globalThis.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => [
+          {
+            tag_name: 'v9.9.9',
+            name: 'Malicious Release',
+            html_url: 'javascript:alert(1)',
+            prerelease: false,
+            draft: false,
+            published_at: '2026-04-01T00:00:00Z',
+          },
+        ],
+      } as unknown as Response);
+
+      const res = await checkForAppUpdates({ currentVersion: '1.0.0', timeoutMs: 1000 });
+      expect(res.latestRelease?.htmlUrl).toBe(GITHUB_RELEASES_PAGE_URL);
+    });
+
+    it('throws ABORTED when pre-aborted external signal is passed', async () => {
+      const controller = new AbortController();
+      controller.abort();
+
+      try {
+        await checkForAppUpdates({ signal: controller.signal, timeoutMs: 1000 });
+        expect.unreachable('Should have aborted');
+      } catch (err) {
+        expect(err).toBeInstanceOf(UpdateCheckFetchError);
+        expect((err as UpdateCheckFetchError).code).toBe('ABORTED');
+      }
+    });
   });
 
   describe('error helpers', () => {

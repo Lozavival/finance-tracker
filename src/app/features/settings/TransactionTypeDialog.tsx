@@ -140,7 +140,7 @@ export function TransactionTypeDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="gap-0 overflow-hidden border-border bg-popover p-0 text-foreground shadow-2xl sm:max-w-md max-h-[90vh] flex flex-col">
+      <DialogContent className="gap-0 overflow-hidden border-border bg-popover p-0 text-foreground shadow-2xl sm:max-w-md max-h-[calc(100dvh-2rem)] flex flex-col">
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
           <DialogHeader className="border-b border-border p-6 pr-14 flex-shrink-0">
             <DialogTitle>{isEditing ? t('settings.types.editTitle') : t('settings.types.addTitle')}</DialogTitle>
@@ -183,13 +183,13 @@ export function TransactionTypeDialog({
               >
                 <ToggleGroupItem
                   value="income"
-                  className="flex-1 data-[state=on]:bg-emerald-500/20 data-[state=on]:text-emerald-400"
+                  className="flex-1 data-[state=on]:bg-theme-green/20 data-[state=on]:text-theme-green"
                 >
                   {t('common.income')}
                 </ToggleGroupItem>
                 <ToggleGroupItem
                   value="expense"
-                  className="flex-1 data-[state=on]:bg-cyan-500/20 data-[state=on]:text-theme-cyan"
+                  className="flex-1 data-[state=on]:bg-theme-cyan/20 data-[state=on]:text-theme-cyan"
                 >
                   {t('common.expense')}
                 </ToggleGroupItem>
@@ -197,7 +197,7 @@ export function TransactionTypeDialog({
 
               {isEditing && usageCount > 0 && !isSystem && (
                 <div className="flex items-start gap-2 rounded-lg bg-foreground/5 border border-border p-2.5 text-xs text-muted-foreground">
-                  <AlertCircle className="w-3.5 h-3.5 flex-shrink-0 mt-0.5 text-cyan-400" />
+                  <AlertCircle className="w-3.5 h-3.5 flex-shrink-0 mt-0.5 text-theme-cyan" />
                   <span>{t('settings.types.changeDirectionWarning', { count: usageCount })}</span>
                 </div>
               )}
@@ -212,7 +212,7 @@ export function TransactionTypeDialog({
                     <Label className="text-foreground text-sm font-semibold">{t('settings.types.linkedGoal')}</Label>
                   </div>
                   {linkedGoalId && (
-                    <span className="text-[11px] text-theme-cyan font-medium px-2 py-0.5 rounded-full bg-cyan-500/10 border border-cyan-400/20">
+                    <span className="text-[11px] text-theme-cyan font-medium px-2 py-0.5 rounded-full bg-theme-cyan/10 border border-theme-cyan/20">
                       {t('settings.types.linkedBadge')}
                     </span>
                   )}

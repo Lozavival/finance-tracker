@@ -9,13 +9,16 @@ import {
   seedWorkspaceIfNeeded,
   type SeedMode,
 } from '../db/seedDatabase';
-import type {
-  FinanceRepository,
-  SaveTransactionResult,
-  TransactionQuery,
-  TransactionSearchQuery,
-  TransactionSearchResult,
-  WorkspaceSnapshot,
+import {
+  RepositoryConflictError,
+  RepositoryNotFoundError,
+  RepositoryValidationError,
+  type FinanceRepository,
+  type SaveTransactionResult,
+  type TransactionQuery,
+  type TransactionSearchQuery,
+  type TransactionSearchResult,
+  type WorkspaceSnapshot,
 } from '../app/data/repository/types';
 import {
   type AccountConfig,
@@ -179,7 +182,7 @@ export class SqliteRepository implements FinanceRepository {
     const ws = this.conn.db.select().from(schema.workspaces).where(eq(schema.workspaces.id, this.workspaceId)).get();
 
     if (!ws) {
-      throw new Error(`Workspace "${this.workspaceId}" not found`);
+      throw new RepositoryNotFoundError(`Workspace "${this.workspaceId}" not found`);
     }
 
     const typeRows = this.conn.db
@@ -218,13 +221,39 @@ export class SqliteRepository implements FinanceRepository {
       .where(eq(schema.accounts.workspaceId, this.workspaceId))
       .all();
 
-    const accounts: AccountConfig[] = accountRows.map(acc => {
-      const balanceRows = this.conn.db
+    const accountIds = accountRows.map(acc => acc.id);
+    const balancesByAccount = new Map<string, Array<typeof schema.accountBalances.$inferSelect>>();
+    const methodsByAccount = new Map<string, string[]>();
+
+    if (accountIds.length > 0) {
+      const allBalanceRows = this.conn.db
         .select()
         .from(schema.accountBalances)
-        .where(eq(schema.accountBalances.accountId, acc.id))
+        .where(inArray(schema.accountBalances.accountId, accountIds))
         .orderBy(asc(schema.accountBalances.sortOrder))
         .all();
+
+      for (const row of allBalanceRows) {
+        const list = balancesByAccount.get(row.accountId) ?? [];
+        list.push(row);
+        balancesByAccount.set(row.accountId, list);
+      }
+
+      const allPmRows = this.conn.db
+        .select()
+        .from(schema.accountPaymentMethods)
+        .where(inArray(schema.accountPaymentMethods.accountId, accountIds))
+        .all();
+
+      for (const row of allPmRows) {
+        const list = methodsByAccount.get(row.accountId) ?? [];
+        list.push(row.paymentMethodId);
+        methodsByAccount.set(row.accountId, list);
+      }
+    }
+
+    const accounts: AccountConfig[] = accountRows.map(acc => {
+      const balanceRows = balancesByAccount.get(acc.id) ?? [];
 
       const currencies: SupportedCurrency[] =
         balanceRows.length > 0 ? balanceRows.map(b => b.currency as SupportedCurrency) : ['USD'];
@@ -234,13 +263,7 @@ export class SqliteRepository implements FinanceRepository {
         openingBalances[b.currency as SupportedCurrency] = b.openingBalanceCents;
       }
 
-      const pmRows = this.conn.db
-        .select()
-        .from(schema.accountPaymentMethods)
-        .where(eq(schema.accountPaymentMethods.accountId, acc.id))
-        .all();
-
-      const allowedPaymentMethods = pmRows.map(pm => pm.paymentMethodId);
+      const allowedPaymentMethods = methodsByAccount.get(acc.id) ?? [];
 
       const hasCard =
         acc.cardName !== null && acc.cardLimitCents !== null && acc.cardClosingDay !== null && acc.cardDueDay !== null;
@@ -378,6 +401,7 @@ export class SqliteRepository implements FinanceRepository {
         AND t.date < ?
         AND t.date >= a.opening_date
         AND (pm.system_tag IS NULL OR pm.system_tag != 'credit-card')
+        AND (pm.id IS NULL OR pm.id != 'credit-card')
       GROUP BY t.account_id, t.currency
     `);
 
@@ -490,16 +514,20 @@ export class SqliteRepository implements FinanceRepository {
   }
 
   fetchTransactions(query: TransactionQuery): Promise<Transaction[]> {
-    this.logger?.debug('fetchTransactions query:', query);
+    this.logger?.debug('fetchTransactions query:', {
+      hasFromDate: Boolean(query.fromDate),
+      hasToDate: Boolean(query.toDate),
+      accountId: query.accountId ?? null,
+    });
     const conditions = [eq(schema.transactions.workspaceId, this.workspaceId)];
 
     if (query.fromDate) {
       const fromStr = toLocalDateString(query.fromDate);
       conditions.push(gte(schema.transactions.date, fromStr));
-      if (this.loadedFromDateStr && fromStr < this.loadedFromDateStr) {
+      if (!query.toDate && !query.accountId && this.loadedFromDateStr && fromStr < this.loadedFromDateStr) {
         this.loadedFromDateStr = fromStr;
       }
-    } else if (!query.accountId) {
+    } else if (!query.toDate && !query.accountId) {
       this.loadedFromDateStr = null;
     }
 
@@ -530,7 +558,7 @@ export class SqliteRepository implements FinanceRepository {
       return Promise.resolve({ transactions: [], totalCount: 0 });
     }
 
-    const endTimer = this.logger?.time(`searchTransactions "${rawText.slice(0, 30)}"`);
+    const endTimer = this.logger?.time(`searchTransactions (tokens=${tokens.length})`);
     const limit = Math.min(Math.max(query.limit ?? 500, 1), 2000);
     const trigramMatch = buildFtsMatchExpression(tokens.filter(t => t.length >= TRIGRAM_MIN_TOKEN));
     const shortTokens = tokens.filter(t => t.length < TRIGRAM_MIN_TOKEN);
@@ -569,7 +597,7 @@ export class SqliteRepository implements FinanceRepository {
 
     const rows = this.conn.db.all<RawSqliteTransactionRow>(selectQuery);
     endTimer?.();
-    this.logger?.debug(`searchTransactions matched ${totalCount} rows (returning ${rows.length}) for tokens:`, tokens);
+    this.logger?.debug(`searchTransactions matched ${totalCount} rows (returning ${rows.length})`);
     return Promise.resolve({
       transactions: rows.map(mapRawRowToTransaction),
       totalCount,
@@ -767,9 +795,12 @@ export class SqliteRepository implements FinanceRepository {
       isEditing: Boolean(editingTarget),
     });
 
-    const { transactions } = this.loadWindowedTransactionsAndRollups(settings, this.loadedFromDateStr);
+    const { transactions, historicalRollups } = this.loadWindowedTransactionsAndRollups(
+      settings,
+      this.loadedFromDateStr,
+    );
     const recurringRules = this.loadRecurringRulesFromDb();
-    return Promise.resolve({ transactions, recurringRules });
+    return Promise.resolve({ transactions, recurringRules, historicalRollups });
   }
 
   deleteTransactionTarget(
@@ -859,9 +890,12 @@ export class SqliteRepository implements FinanceRepository {
     });
 
     const settings = this.loadSettingsFromDb();
-    const { transactions } = this.loadWindowedTransactionsAndRollups(settings, this.loadedFromDateStr);
+    const { transactions, historicalRollups } = this.loadWindowedTransactionsAndRollups(
+      settings,
+      this.loadedFromDateStr,
+    );
     const recurringRules = this.loadRecurringRulesFromDb();
-    return Promise.resolve({ transactions, recurringRules });
+    return Promise.resolve({ transactions, recurringRules, historicalRollups });
   }
 
   cancelRecurringRule(ruleId: string, effectiveDate: Date): Promise<SaveTransactionResult> {
@@ -888,9 +922,12 @@ export class SqliteRepository implements FinanceRepository {
     this.logger?.info('cancelRecurringRule completed', { ruleId, effectiveDate: effectiveStr });
 
     const settings = this.loadSettingsFromDb();
-    const { transactions } = this.loadWindowedTransactionsAndRollups(settings, this.loadedFromDateStr);
+    const { transactions, historicalRollups } = this.loadWindowedTransactionsAndRollups(
+      settings,
+      this.loadedFromDateStr,
+    );
     const recurringRules = this.loadRecurringRulesFromDb();
-    return Promise.resolve({ transactions, recurringRules });
+    return Promise.resolve({ transactions, recurringRules, historicalRollups });
   }
 
   deleteRecurringRule(ruleId: string): Promise<SaveTransactionResult> {
@@ -911,9 +948,12 @@ export class SqliteRepository implements FinanceRepository {
     this.logger?.info('deleteRecurringRule completed', { ruleId });
 
     const settings = this.loadSettingsFromDb();
-    const { transactions } = this.loadWindowedTransactionsAndRollups(settings, this.loadedFromDateStr);
+    const { transactions, historicalRollups } = this.loadWindowedTransactionsAndRollups(
+      settings,
+      this.loadedFromDateStr,
+    );
     const recurringRules = this.loadRecurringRulesFromDb();
-    return Promise.resolve({ transactions, recurringRules });
+    return Promise.resolve({ transactions, recurringRules, historicalRollups });
   }
 
   createAccount(account: AccountConfig): Promise<void> {
@@ -982,10 +1022,13 @@ export class SqliteRepository implements FinanceRepository {
     const current = findAccount(settings, id);
     if (!current) {
       this.logger?.warn(`Cannot update account "${id}": not found`);
-      return Promise.resolve();
+      throw new RepositoryNotFoundError(`Account "${id}" not found`);
     }
 
     const merged: AccountConfig = { ...current, ...changes };
+    if ('card' in changes && !changes.card) {
+      delete merged.card;
+    }
 
     this.runInTransaction(`updateAccount (${id})`, () => {
       this.conn.db
@@ -1021,7 +1064,7 @@ export class SqliteRepository implements FinanceRepository {
         });
       }
 
-      if (changes.allowedPaymentMethods !== undefined || changes.card !== undefined || changes.kind !== undefined) {
+      if ('allowedPaymentMethods' in changes || 'card' in changes || 'kind' in changes) {
         this.conn.db.delete(schema.accountPaymentMethods).where(eq(schema.accountPaymentMethods.accountId, id)).run();
         const allowedMethods = getAllowedPaymentMethodIds(merged, settings);
         for (const pmId of allowedMethods) {
@@ -1045,6 +1088,19 @@ export class SqliteRepository implements FinanceRepository {
   }
 
   archiveAccount(id: string, cancelRecurrences = false, effectiveDate: Date = getToday()): Promise<void> {
+    const target = this.conn.db
+      .select()
+      .from(schema.accounts)
+      .where(and(eq(schema.accounts.workspaceId, this.workspaceId), eq(schema.accounts.id, id)))
+      .get();
+
+    if (!target) {
+      throw new RepositoryNotFoundError(`Account "${id}" not found`);
+    }
+    if (target.system) {
+      throw new RepositoryConflictError('Cannot archive system account');
+    }
+
     const effectiveStr = toLocalDateString(effectiveDate);
     this.runInTransaction(`archiveAccount (${id})`, () => {
       this.conn.db
@@ -1070,7 +1126,7 @@ export class SqliteRepository implements FinanceRepository {
           this.conn.db
             .update(schema.recurringRules)
             .set({ status: 'canceled', canceledAt: effectiveStr })
-            .where(eq(schema.recurringRules.id, rule.id))
+            .where(and(eq(schema.recurringRules.workspaceId, this.workspaceId), eq(schema.recurringRules.id, rule.id)))
             .run();
 
           this.conn.db
@@ -1109,9 +1165,13 @@ export class SqliteRepository implements FinanceRepository {
       .where(and(eq(schema.accounts.workspaceId, this.workspaceId), eq(schema.accounts.id, id)))
       .get();
 
-    if (!target || target.system) {
-      this.logger?.warn(`Cannot delete account "${id}": system account or not found`);
-      return Promise.reject(new Error('Cannot delete system account'));
+    if (!target) {
+      this.logger?.warn(`Cannot delete account "${id}": not found`);
+      return Promise.reject(new RepositoryNotFoundError(`Account "${id}" not found`));
+    }
+    if (target.system) {
+      this.logger?.warn(`Cannot delete system account "${id}"`);
+      return Promise.reject(new RepositoryConflictError('Cannot delete system account'));
     }
 
     this.runInTransaction(`deleteAccount (${id})`, () => {
@@ -1167,7 +1227,7 @@ export class SqliteRepository implements FinanceRepository {
         direction: type.direction,
         color: type.color,
         icon: type.icon,
-        systemTag: type.system ?? null,
+        systemTag: null,
         sortOrder: existing.length,
       })
       .run();
@@ -1185,7 +1245,7 @@ export class SqliteRepository implements FinanceRepository {
 
     if (!current) {
       this.logger?.warn(`Cannot update transaction type "${id}": not found`);
-      return Promise.resolve();
+      throw new RepositoryNotFoundError(`Transaction type "${id}" not found`);
     }
 
     this.conn.db
@@ -1225,9 +1285,35 @@ export class SqliteRepository implements FinanceRepository {
       .where(and(eq(schema.transactionTypes.workspaceId, this.workspaceId), eq(schema.transactionTypes.id, fromTypeId)))
       .get();
 
-    if (!target || target.systemTag === 'transfer' || target.id === TRANSFER_TYPE_ID) {
+    if (!target) {
+      return Promise.reject(new RepositoryNotFoundError(`Transaction type "${fromTypeId}" not found`));
+    }
+
+    if (target.systemTag === 'transfer' || target.id === TRANSFER_TYPE_ID) {
       this.logger?.warn(`Cannot delete system transaction type "${fromTypeId}"`);
-      return Promise.reject(new Error('Cannot delete system transaction type'));
+      return Promise.reject(new RepositoryConflictError('Cannot delete system transaction type'));
+    }
+
+    if (toTypeId !== undefined) {
+      if (toTypeId === fromTypeId) {
+        return Promise.reject(new RepositoryValidationError('Replacement transaction type must differ from source'));
+      }
+      const replacement = this.conn.db
+        .select()
+        .from(schema.transactionTypes)
+        .where(and(eq(schema.transactionTypes.workspaceId, this.workspaceId), eq(schema.transactionTypes.id, toTypeId)))
+        .get();
+      if (!replacement) {
+        return Promise.reject(new RepositoryNotFoundError(`Replacement transaction type "${toTypeId}" not found`));
+      }
+      if (replacement.systemTag === 'transfer' || replacement.id === TRANSFER_TYPE_ID) {
+        return Promise.reject(new RepositoryConflictError('Cannot reassign transactions to system transfer type'));
+      }
+      if (replacement.direction !== target.direction) {
+        return Promise.reject(
+          new RepositoryValidationError('Replacement transaction type must have the same direction'),
+        );
+      }
     }
 
     this.runInTransaction(`reassignAndDeleteTransactionType (${fromTypeId} -> ${toTypeId ?? 'none'})`, () => {
@@ -1245,6 +1331,22 @@ export class SqliteRepository implements FinanceRepository {
             and(eq(schema.recurringRules.workspaceId, this.workspaceId), eq(schema.recurringRules.typeId, fromTypeId)),
           )
           .run();
+      } else {
+        const usedTx = this.conn.db
+          .select({ id: schema.transactions.id })
+          .from(schema.transactions)
+          .where(and(eq(schema.transactions.workspaceId, this.workspaceId), eq(schema.transactions.typeId, fromTypeId)))
+          .get();
+        const usedRule = this.conn.db
+          .select({ id: schema.recurringRules.id })
+          .from(schema.recurringRules)
+          .where(
+            and(eq(schema.recurringRules.workspaceId, this.workspaceId), eq(schema.recurringRules.typeId, fromTypeId)),
+          )
+          .get();
+        if (usedTx || usedRule) {
+          throw new RepositoryConflictError('Cannot delete an in-use transaction type without reassignment');
+        }
       }
 
       this.conn.db
@@ -1303,7 +1405,7 @@ export class SqliteRepository implements FinanceRepository {
 
     if (!current) {
       this.logger?.warn(`Cannot update payment method "${id}": not found`);
-      return Promise.resolve();
+      throw new RepositoryNotFoundError(`Payment method "${id}" not found`);
     }
 
     this.conn.db
@@ -1341,9 +1443,27 @@ export class SqliteRepository implements FinanceRepository {
       .where(and(eq(schema.paymentMethods.workspaceId, this.workspaceId), eq(schema.paymentMethods.id, fromMethodId)))
       .get();
 
-    if (!target || target.systemTag !== null || target.id === 'cash' || target.id === CREDIT_CARD_METHOD_ID) {
+    if (!target) {
+      return Promise.reject(new RepositoryNotFoundError(`Payment method "${fromMethodId}" not found`));
+    }
+
+    if (target.systemTag === 'cash' || target.id === 'cash' || target.id === CREDIT_CARD_METHOD_ID) {
       this.logger?.warn(`Cannot delete system payment method "${fromMethodId}"`);
-      return Promise.reject(new Error('Cannot delete system payment method'));
+      return Promise.reject(new RepositoryConflictError('Cannot delete system payment method'));
+    }
+
+    if (toMethodId !== undefined) {
+      if (toMethodId === fromMethodId) {
+        return Promise.reject(new RepositoryValidationError('Replacement payment method must differ from source'));
+      }
+      const replacement = this.conn.db
+        .select()
+        .from(schema.paymentMethods)
+        .where(and(eq(schema.paymentMethods.workspaceId, this.workspaceId), eq(schema.paymentMethods.id, toMethodId)))
+        .get();
+      if (!replacement) {
+        return Promise.reject(new RepositoryNotFoundError(`Replacement payment method "${toMethodId}" not found`));
+      }
     }
 
     this.runInTransaction(`reassignAndDeletePaymentMethod (${fromMethodId} -> ${toMethodId ?? 'none'})`, () => {
@@ -1369,12 +1489,50 @@ export class SqliteRepository implements FinanceRepository {
             ),
           )
           .run();
+      } else {
+        const usedTx = this.conn.db
+          .select({ id: schema.transactions.id })
+          .from(schema.transactions)
+          .where(
+            and(
+              eq(schema.transactions.workspaceId, this.workspaceId),
+              eq(schema.transactions.paymentMethodId, fromMethodId),
+            ),
+          )
+          .get();
+        const usedRule = this.conn.db
+          .select({ id: schema.recurringRules.id })
+          .from(schema.recurringRules)
+          .where(
+            and(
+              eq(schema.recurringRules.workspaceId, this.workspaceId),
+              eq(schema.recurringRules.paymentMethodId, fromMethodId),
+            ),
+          )
+          .get();
+        if (usedTx || usedRule) {
+          throw new RepositoryConflictError('Cannot delete an in-use payment method without reassignment');
+        }
       }
 
-      this.conn.db
-        .delete(schema.accountPaymentMethods)
-        .where(eq(schema.accountPaymentMethods.paymentMethodId, fromMethodId))
-        .run();
+      const workspaceAccountIds = this.conn.db
+        .select({ id: schema.accounts.id })
+        .from(schema.accounts)
+        .where(eq(schema.accounts.workspaceId, this.workspaceId))
+        .all()
+        .map(row => row.id);
+
+      if (workspaceAccountIds.length > 0) {
+        this.conn.db
+          .delete(schema.accountPaymentMethods)
+          .where(
+            and(
+              eq(schema.accountPaymentMethods.paymentMethodId, fromMethodId),
+              inArray(schema.accountPaymentMethods.accountId, workspaceAccountIds),
+            ),
+          )
+          .run();
+      }
 
       this.conn.db
         .delete(schema.paymentMethods)
@@ -1396,7 +1554,7 @@ export class SqliteRepository implements FinanceRepository {
       .where(eq(schema.workspaces.id, this.workspaceId))
       .run();
 
-    this.logger?.info('Updated reference monthly income', { incomeCents });
+    this.logger?.info('Updated reference monthly income');
     return Promise.resolve();
   }
 

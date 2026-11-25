@@ -113,7 +113,7 @@ export function PaymentMethodsPanel({ transactions, onTransactionsChange }: Paym
                 isDragging={reorder.draggedIndex === idx}
                 actions={
                   <>
-                    <span className="text-xs text-muted-foreground hidden @md:inline mr-2">
+                    <span className="text-xs text-muted-foreground hidden @md:inline mr-2 tabular-nums">
                       {count === 1
                         ? t('common.singleTransaction')
                         : t('common.transactionsCount', { count: String(count) })}
@@ -126,6 +126,7 @@ export function PaymentMethodsPanel({ transactions, onTransactionsChange }: Paym
                       onClick={() => setDialogState({ open: true, method: m })}
                       className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-foreground/10"
                       title={t('settings.methods.editTitle')}
+                      aria-label={t('settings.methods.editTitle')}
                     >
                       <Pencil className="w-3.5 h-3.5" />
                     </Button>
@@ -137,6 +138,7 @@ export function PaymentMethodsPanel({ transactions, onTransactionsChange }: Paym
                         onClick={() => setDeleteTarget(m)}
                         className="h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                         title={t('settings.methods.deleteMethod')}
+                        aria-label={t('settings.methods.deleteMethod')}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </Button>

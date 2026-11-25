@@ -25,14 +25,14 @@ export function UpcomingList({
 
   return (
     <div className="space-y-2">
-      {items.map((m, i) => {
+      {items.map(m => {
         runningBalance += m.amount;
         const dateStr = formatShort(m.date, locale);
 
         if (variant === 'compact') {
           return (
             <div
-              key={i}
+              key={m.id}
               className="flex justify-between items-center text-sm py-1 border-b border-border/50 last:border-0 gap-3"
             >
               <div className="flex items-center gap-2 min-w-0 flex-1">
@@ -44,7 +44,11 @@ export function UpcomingList({
                   </span>
                 )}
               </div>
-              <span className={`shrink-0 whitespace-nowrap ${m.amount > 0 ? 'text-theme-green' : 'text-theme-red'}`}>
+              <span
+                className={`shrink-0 whitespace-nowrap tabular-nums ${
+                  m.amount > 0 ? 'text-theme-green' : 'text-theme-red'
+                }`}
+              >
                 {m.amount > 0 ? '+' : '−'}
                 {formatCents(Math.abs(m.amount), activeCurrency)}
               </span>
@@ -54,7 +58,7 @@ export function UpcomingList({
 
         return (
           <div
-            key={i}
+            key={m.id}
             className="flex justify-between items-center text-sm py-2 border-b border-border/50 last:border-0 hover:bg-foreground/5 px-2 -mx-2 rounded-md transition-colors gap-4"
           >
             <div className="flex items-center gap-4 min-w-0 flex-1">
@@ -71,11 +75,13 @@ export function UpcomingList({
               </div>
             </div>
             <div className="text-right shrink-0">
-              <div className={m.amount > 0 ? 'text-theme-green' : 'text-theme-red'}>
+              <div className={`tabular-nums ${m.amount > 0 ? 'text-theme-green' : 'text-theme-red'}`}>
                 {m.amount > 0 ? '+' : '−'}
                 {formatCents(Math.abs(m.amount), activeCurrency)}
               </div>
-              <div className="text-xs text-muted-foreground mt-0.5">{formatCents(runningBalance, activeCurrency)}</div>
+              <div className="text-xs text-muted-foreground tabular-nums mt-0.5">
+                {formatCents(runningBalance, activeCurrency)}
+              </div>
             </div>
           </div>
         );

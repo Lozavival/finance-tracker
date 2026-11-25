@@ -50,7 +50,10 @@ export function SidebarProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'b') {
-        const isEditable = (document.activeElement as HTMLElement | null)?.isContentEditable;
+        const activeEl = document.activeElement as HTMLElement | null;
+        const tagName = activeEl?.tagName;
+        const isEditable =
+          tagName === 'INPUT' || tagName === 'TEXTAREA' || tagName === 'SELECT' || Boolean(activeEl?.isContentEditable);
         if (isEditable) return;
 
         e.preventDefault();

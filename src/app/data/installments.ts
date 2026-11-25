@@ -8,6 +8,12 @@ export const MAX_INSTALLMENTS = 48;
 
 /** Splits a total (in integer cents) into `count` cent-exact parts; remainder goes to the first part. */
 export function splitInstallmentValues(totalCents: number, count: number): number[] {
+  if (!Number.isFinite(totalCents)) {
+    throw new RangeError('totalCents must be a finite number');
+  }
+  if (!Number.isInteger(count) || count < 1) {
+    throw new RangeError('installment count must be a positive integer');
+  }
   const cents = Math.round(totalCents);
   const base = Math.floor(cents / count);
   const remainder = cents - base * count;
@@ -21,6 +27,9 @@ export function buildInstallments(
   groupId: string,
   ids: string[],
 ): Transaction[] {
+  if (ids.length < draft.count) {
+    throw new RangeError(`Expected at least ${draft.count} transaction IDs, received ${ids.length}`);
+  }
   installmentsLogger.debug('Building installment series', {
     groupId,
     count: draft.count,

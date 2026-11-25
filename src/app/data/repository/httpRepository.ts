@@ -18,6 +18,7 @@ import {
 } from './serialization';
 import type {
   FinanceRepository,
+  RpcCallOptions,
   SaveTransactionResult,
   TransactionQuery,
   TransactionSearchQuery,
@@ -30,7 +31,7 @@ export class HttpFinanceRepository implements FinanceRepository {
 
   constructor(private readonly baseUrl = '/api') {}
 
-  private async rpc<T>(action: string, payload: Record<string, unknown> = {}): Promise<T> {
+  private async rpc<T>(action: string, payload: Record<string, unknown> = {}, options?: RpcCallOptions): Promise<T> {
     const endTimer = this.logger.time(`RPC "${action}"`);
     let res: Response;
     try {
@@ -38,7 +39,7 @@ export class HttpFinanceRepository implements FinanceRepository {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action, payload }),
-        keepalive: true,
+        ...(options?.keepalive ? { keepalive: true } : {}),
       });
     } catch (err) {
       this.logger.error(`RPC "${action}" network request failed:`, err);
@@ -140,6 +141,7 @@ export class HttpFinanceRepository implements FinanceRepository {
     const data = await this.rpc<{
       transactions: SerializedTransaction[];
       recurringRules: SerializedRecurringRule[];
+      historicalRollups?: Record<string, number>;
     }>('saveTransactionDraft', {
       draft: serializeDraft(draft),
       editingTarget: serializeEditingTarget(editingTarget),
@@ -148,51 +150,71 @@ export class HttpFinanceRepository implements FinanceRepository {
     return {
       transactions: data.transactions.map(deserializeTransaction),
       recurringRules: data.recurringRules.map(deserializeRecurringRule),
+      ...(data.historicalRollups ? { historicalRollups: data.historicalRollups } : {}),
     };
   }
 
   async deleteTransactionTarget(
     target: Transaction,
     scope: 'only-this' | 'this-and-future' | 'all' = 'only-this',
+    options?: RpcCallOptions,
   ): Promise<SaveTransactionResult> {
     const data = await this.rpc<{
       transactions: SerializedTransaction[];
       recurringRules: SerializedRecurringRule[];
-    }>('deleteTransactionTarget', {
-      target: serializeTransaction(target),
-      scope,
-    });
+      historicalRollups?: Record<string, number>;
+    }>(
+      'deleteTransactionTarget',
+      {
+        target: serializeTransaction(target),
+        scope,
+      },
+      options,
+    );
 
     return {
       transactions: data.transactions.map(deserializeTransaction),
       recurringRules: data.recurringRules.map(deserializeRecurringRule),
+      ...(data.historicalRollups ? { historicalRollups: data.historicalRollups } : {}),
     };
   }
 
-  async cancelRecurringRule(ruleId: string, effectiveDate: Date): Promise<SaveTransactionResult> {
+  async cancelRecurringRule(
+    ruleId: string,
+    effectiveDate: Date,
+    options?: RpcCallOptions,
+  ): Promise<SaveTransactionResult> {
     const data = await this.rpc<{
       transactions: SerializedTransaction[];
       recurringRules: SerializedRecurringRule[];
-    }>('cancelRecurringRule', {
-      ruleId,
-      effectiveDate: toLocalDateString(effectiveDate),
-    });
+      historicalRollups?: Record<string, number>;
+    }>(
+      'cancelRecurringRule',
+      {
+        ruleId,
+        effectiveDate: toLocalDateString(effectiveDate),
+      },
+      options,
+    );
 
     return {
       transactions: data.transactions.map(deserializeTransaction),
       recurringRules: data.recurringRules.map(deserializeRecurringRule),
+      ...(data.historicalRollups ? { historicalRollups: data.historicalRollups } : {}),
     };
   }
 
-  async deleteRecurringRule(ruleId: string): Promise<SaveTransactionResult> {
+  async deleteRecurringRule(ruleId: string, options?: RpcCallOptions): Promise<SaveTransactionResult> {
     const data = await this.rpc<{
       transactions: SerializedTransaction[];
       recurringRules: SerializedRecurringRule[];
-    }>('deleteRecurringRule', { ruleId });
+      historicalRollups?: Record<string, number>;
+    }>('deleteRecurringRule', { ruleId }, options);
 
     return {
       transactions: data.transactions.map(deserializeTransaction),
       recurringRules: data.recurringRules.map(deserializeRecurringRule),
+      ...(data.historicalRollups ? { historicalRollups: data.historicalRollups } : {}),
     };
   }
 
@@ -201,10 +223,13 @@ export class HttpFinanceRepository implements FinanceRepository {
   }
 
   async updateAccount(id: string, changes: Partial<Omit<AccountConfig, 'id'>>): Promise<void> {
-    const serializedChanges = {
+    const serializedChanges: Record<string, unknown> = {
       ...changes,
       ...(changes.openingDate ? { openingDate: toLocalDateString(changes.openingDate) } : {}),
     };
+    if ('card' in changes && changes.card === undefined) {
+      serializedChanges.card = null;
+    }
     await this.rpc('updateAccount', { id, changes: serializedChanges });
   }
 

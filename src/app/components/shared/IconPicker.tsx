@@ -5,7 +5,7 @@ import { Input } from '@/components/primitives/input';
 import { Label } from '@/components/primitives/label';
 import { ICONS, type IconKey, getIcon } from '@/data/icons';
 import { Search } from 'lucide-react';
-import { useI18n } from '@/i18n';
+import { useI18n, type TranslationKey } from '@/i18n';
 
 type IconPickerProps = {
   value: IconKey;
@@ -23,7 +23,7 @@ export function IconPicker({ value, onChange, label }: IconPickerProps) {
 
   const CurrentIcon = getIcon(value);
 
-  const getIconLabel = (k: IconKey) => t(`defaults.icons.${k}` as any) || k;
+  const getIconLabel = (k: IconKey) => t(`defaults.icons.${k}` as TranslationKey) || k;
 
   const filteredIcons = ALL_ICONS.filter(k => {
     const q = search.trim().toLowerCase();
@@ -55,6 +55,7 @@ export function IconPicker({ value, onChange, label }: IconPickerProps) {
               value={search}
               onChange={e => setSearch(e.target.value)}
               placeholder={t('common.searchIcons')}
+              aria-label={t('common.searchIcons')}
               className="h-9 pl-8 text-xs border-border bg-foreground/5 text-foreground"
             />
           </div>
@@ -76,10 +77,11 @@ export function IconPicker({ value, onChange, label }: IconPickerProps) {
                   }}
                   className={`p-2 rounded-md flex items-center justify-center transition-all ${
                     isSelected
-                      ? 'bg-cyan-500/20 text-theme-cyan border border-cyan-500/40 shadow-sm'
+                      ? 'bg-theme-cyan/20 text-theme-cyan border border-theme-cyan/40 shadow-sm'
                       : 'hover:bg-foreground/10 text-muted-foreground hover:text-foreground'
                   }`}
                   title={getIconLabel(key)}
+                  aria-label={getIconLabel(key)}
                 >
                   <Icon className="w-4 h-4" />
                 </button>

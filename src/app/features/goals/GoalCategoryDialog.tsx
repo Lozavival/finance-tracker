@@ -120,7 +120,7 @@ export function GoalCategoryDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md max-h-[90vh] flex flex-col p-0 gap-0 bg-popover border-border">
+      <DialogContent className="max-w-md max-h-[calc(100dvh-2rem)] flex flex-col p-0 gap-0 bg-popover border-border">
         <DialogHeader className="p-6 pb-4 border-b border-border">
           <DialogTitle className="text-xl text-foreground">
             {category ? t('goals.editCategory') : t('goals.addGoalTitle')}
@@ -212,9 +212,8 @@ export function GoalCategoryDialog({
                   const otherCat = isMappedToOther ? allCategories.find(c => c.id === currentMappedCatId) : null;
 
                   return (
-                    <div
+                    <label
                       key={tr.id}
-                      onClick={() => handleToggleType(tr.id)}
                       className={`flex items-center justify-between p-2 rounded-lg cursor-pointer transition-all border text-xs select-none gap-2 ${
                         isSelected
                           ? 'bg-theme-cyan/10 border-theme-cyan/40 text-foreground'
@@ -222,7 +221,7 @@ export function GoalCategoryDialog({
                       }`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <Checkbox checked={isSelected} className="pointer-events-none" />
+                        <Checkbox checked={isSelected} onCheckedChange={() => handleToggleType(tr.id)} />
                         <CategoryChip typeConfig={tr} size="sm" />
                       </div>
 
@@ -243,7 +242,7 @@ export function GoalCategoryDialog({
                           <span className="truncate">{t('goals.reassignFrom', { name: otherCat?.name || '' })}</span>
                         </span>
                       )}
-                    </div>
+                    </label>
                   );
                 })
               )}

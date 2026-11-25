@@ -74,7 +74,7 @@ export function convertCents(
   return converted !== null ? Math.round(converted) : null;
 }
 
-export type ExchangeRateErrorCode = 'OFFLINE' | 'TIMEOUT' | 'HTTP_ERROR' | 'INVALID_RATE' | 'UNKNOWN';
+export type ExchangeRateErrorCode = 'OFFLINE' | 'TIMEOUT' | 'ABORTED' | 'HTTP_ERROR' | 'INVALID_RATE' | 'UNKNOWN';
 
 export class ExchangeRateFetchError extends Error {
   readonly code: ExchangeRateErrorCode;
@@ -92,20 +92,27 @@ export async function fetchLiveExchangeRate(options?: {
 }): Promise<{ rate: number; timestamp: string }> {
   const timeoutMs = options?.timeoutMs ?? 5000;
 
+  if (options?.signal?.aborted) {
+    throw new ExchangeRateFetchError('ABORTED', 'Request aborted');
+  }
+
   // Immediate offline check for browsers with navigator.onLine
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     throw new ExchangeRateFetchError('OFFLINE', 'Connection offline');
   }
 
   const controller = new AbortController();
+  let timedOut = false;
   const timer = setTimeout(() => {
+    timedOut = true;
     controller.abort(new ExchangeRateFetchError('TIMEOUT', 'Request timed out'));
   }, timeoutMs);
 
+  const onExternalAbort = () => {
+    controller.abort(new ExchangeRateFetchError('ABORTED', 'Request aborted'));
+  };
   if (options?.signal) {
-    options.signal.addEventListener('abort', () => {
-      controller.abort(options.signal?.reason);
-    });
+    options.signal.addEventListener('abort', onExternalAbort, { once: true });
   }
 
   currencyLogger.debug('Fetching live USD/BRL exchange rate...');
@@ -117,9 +124,12 @@ export async function fetchLiveExchangeRate(options?: {
     if (!res.ok) {
       throw new ExchangeRateFetchError('HTTP_ERROR', `Failed to fetch exchange rate (${res.status})`);
     }
-    const data = (await res.json()) as { rates?: Record<string, number> };
-    const brlRate = data.rates?.BRL;
-    if (typeof brlRate !== 'number' || brlRate <= 0) {
+    const data = (await res.json()) as unknown;
+    const rates =
+      data !== null && typeof data === 'object' && 'rates' in data ? (data as { rates?: unknown }).rates : null;
+    const brlRate =
+      rates !== null && typeof rates === 'object' && 'BRL' in rates ? (rates as Record<string, unknown>).BRL : null;
+    if (typeof brlRate !== 'number' || !Number.isFinite(brlRate) || brlRate <= 0) {
       throw new ExchangeRateFetchError('INVALID_RATE', 'Invalid BRL rate received');
     }
     const rateResult = {
@@ -134,12 +144,16 @@ export async function fetchLiveExchangeRate(options?: {
       throw err;
     }
 
+    if (timedOut) {
+      throw new ExchangeRateFetchError('TIMEOUT', 'Request timed out');
+    }
+
     if (controller.signal.aborted) {
       const reason = controller.signal.reason;
       if (reason instanceof ExchangeRateFetchError) {
         throw reason;
       }
-      throw new ExchangeRateFetchError('TIMEOUT', 'Request timed out');
+      throw new ExchangeRateFetchError('ABORTED', 'Request aborted');
     }
 
     if (
@@ -152,6 +166,7 @@ export async function fetchLiveExchangeRate(options?: {
     throw new ExchangeRateFetchError('UNKNOWN', err instanceof Error ? err.message : 'Unknown network error');
   } finally {
     clearTimeout(timer);
+    options?.signal?.removeEventListener('abort', onExternalAbort);
   }
 }
 

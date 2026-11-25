@@ -230,6 +230,45 @@ describe('Analytics & Smart Insights Engine', () => {
       expect(billSignal).toBeDefined();
       expect(billSignal!.amountCents).toBe(50000);
     });
+
+    it('alerts on closed (unpaid) credit card statement obligations too', () => {
+      const today = parseLocalDate('2026-04-03');
+      const statements: CardStatement[] = [
+        {
+          id: 'stmt-closed',
+          accountId: 'test-credit-card',
+          account: 'test-credit-card',
+          cardName: 'Platinum Card',
+          currency: 'USD',
+          periodStart: parseLocalDate('2026-02-21'),
+          closingDate: parseLocalDate('2026-03-20'),
+          dueDate: parseLocalDate('2026-04-05'),
+          items: [],
+          charges: 75000,
+          credits: 0,
+          total: 75000,
+          status: 'closed',
+        },
+      ];
+
+      const movements = buildCashMovements([], statements, settings);
+      const ledgers = buildLedgers(movements, settings);
+
+      const signals = generateSmartFinancialSignals(
+        [],
+        settings,
+        EMPTY_GOALS_CONFIG,
+        statements,
+        [],
+        ledgers,
+        today,
+        'USD',
+      );
+
+      const billSignal = signals.find(s => s.type === 'upcoming-bill');
+      expect(billSignal).toBeDefined();
+      expect(billSignal!.amountCents).toBe(75000);
+    });
   });
 
   describe('getUpcomingObligations', () => {

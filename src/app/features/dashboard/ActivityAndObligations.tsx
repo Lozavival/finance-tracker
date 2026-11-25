@@ -84,53 +84,60 @@ export function ActivityAndObligations({ transactions, today }: ActivityAndOblig
             </Button>
           </div>
 
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow className="border-b border-border/50 hover:bg-transparent">
-                  <TableHead className="text-xs text-muted-foreground">{t('common.date')}</TableHead>
-                  <TableHead className="text-xs text-muted-foreground">{t('common.description')}</TableHead>
-                  <TableHead className="text-xs text-muted-foreground">{t('common.category')}</TableHead>
-                  <TableHead className="text-xs text-muted-foreground text-right">{t('common.value')}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {recentTransactions.map(tx => {
-                  const typeConfig = findType(tx.typeId);
-                  return (
-                    <TableRow
-                      key={tx.id}
-                      className="border-b border-border/40 hover:bg-foreground/5 transition-colors group"
-                    >
-                      <TableCell className="text-xs text-muted-foreground py-2.5 whitespace-nowrap">
-                        {formatShort(tx.date)}
-                      </TableCell>
-                      <TableCell className="text-xs font-medium text-foreground py-2.5">
-                        <div className="flex items-center gap-1.5 min-w-0 max-w-xs">
-                          <span className="truncate min-w-0">{tx.description}</span>
-                          {tx.installment && (
-                            <span className="text-[10px] rounded bg-foreground/10 px-1 py-0.5 text-muted-foreground shrink-0">
-                              {formatInstallmentLabel(tx.installment)}
-                            </span>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell className="py-2.5 whitespace-nowrap">
-                        <CategoryChip typeConfig={typeConfig} label={tx.typeId} size="sm" />
-                      </TableCell>
-                      <TableCell
-                        className={`text-xs font-semibold text-right py-2.5 whitespace-nowrap tabular-nums ${
-                          tx.direction === 'income' ? 'text-theme-green' : 'text-theme-red'
-                        }`}
+          {recentTransactions.length > 0 ? (
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow className="border-b border-border/50 hover:bg-transparent">
+                    <TableHead className="text-xs text-muted-foreground">{t('common.date')}</TableHead>
+                    <TableHead className="text-xs text-muted-foreground">{t('common.description')}</TableHead>
+                    <TableHead className="text-xs text-muted-foreground">{t('common.category')}</TableHead>
+                    <TableHead className="text-xs text-muted-foreground text-right">{t('common.value')}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {recentTransactions.map(tx => {
+                    const typeConfig = findType(tx.typeId);
+                    return (
+                      <TableRow
+                        key={tx.id}
+                        className="border-b border-border/40 hover:bg-foreground/5 transition-colors group"
                       >
-                        {formatSignedValue(tx, locale)}
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </div>
+                        <TableCell className="text-xs text-muted-foreground py-2.5 whitespace-nowrap">
+                          {formatShort(tx.date)}
+                        </TableCell>
+                        <TableCell className="text-xs font-medium text-foreground py-2.5">
+                          <div className="flex items-center gap-1.5 min-w-0 max-w-xs">
+                            <span className="truncate min-w-0">{tx.description}</span>
+                            {tx.installment && (
+                              <span className="text-[10px] rounded bg-foreground/10 px-1 py-0.5 text-muted-foreground shrink-0">
+                                {formatInstallmentLabel(tx.installment)}
+                              </span>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell className="py-2.5 whitespace-nowrap">
+                          <CategoryChip typeConfig={typeConfig} label={tx.typeId} size="sm" />
+                        </TableCell>
+                        <TableCell
+                          className={`text-xs font-semibold text-right py-2.5 whitespace-nowrap tabular-nums ${
+                            tx.direction === 'income' ? 'text-theme-green' : 'text-theme-red'
+                          }`}
+                        >
+                          {formatSignedValue(tx, locale)}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+          ) : (
+            <div className="h-44 flex flex-col items-center justify-center text-center p-4">
+              <History className="size-8 text-muted-foreground/40 mb-2" />
+              <p className="text-xs text-muted-foreground">{t('transactions.noTransactionsFound')}</p>
+            </div>
+          )}
         </div>
       </Card>
 

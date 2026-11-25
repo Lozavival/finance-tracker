@@ -39,8 +39,10 @@ export function TransactionsMonthTable({
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
   useEffect(() => {
-    setVisibleCount(PAGE_SIZE);
-  }, [transactions]);
+    if (transactions.length === 0) {
+      setVisibleCount(PAGE_SIZE);
+    }
+  }, [transactions.length]);
 
   if (transactions.length === 0) {
     return null;
@@ -150,7 +152,7 @@ export function TransactionsMonthTable({
                           <Button
                             variant="ghost"
                             size="icon"
-                            aria-label={`Actions for ${transaction.description}`}
+                            aria-label={t('transactions.actionsFor', { description: transaction.description })}
                             className="text-muted-foreground hover:bg-foreground/10 hover:text-foreground"
                           >
                             <MoreVertical className="size-4" />

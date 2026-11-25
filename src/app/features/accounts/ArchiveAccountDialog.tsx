@@ -94,7 +94,11 @@ export function ArchiveAccountDialog({
           </div>
           <div className="space-y-3 pt-2 text-left">
             {isLastActiveAccount ? (
-              <InlineAlert variant="warning">{t('accounts.archiveDialog.lastAccountWarning')}</InlineAlert>
+              <AlertDialogDescription asChild>
+                <div>
+                  <InlineAlert variant="warning">{t('accounts.archiveDialog.lastAccountWarning')}</InlineAlert>
+                </div>
+              </AlertDialogDescription>
             ) : (
               <>
                 <AlertDialogDescription className="text-muted-foreground text-sm">
