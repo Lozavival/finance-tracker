@@ -44,6 +44,9 @@ Always update the application version in `package.json` according to strict **Se
 
 ## Agent & Git Skills Workflow
 
+### PR Code Review (`pr-code-review` Skill)
+- **Activate for comprehensive or pre-merge reviews**: When reviewing a branch, pull request, or full-stack diff, consult and follow the [pr-code-review](.agents/skills/pr-code-review/SKILL.md) skill to audit correctness, edge cases, state/concurrency, security, performance, database migrations, frontend/UX/a11y, tests, documentation sync, and release hygiene.
+
 ### UI Review (`ui-code-review` Skill)
 - **Always activate when editing UI**: When designing, implementing, or reviewing UI components, styles, or dialogs, consult and follow the [ui-code-review](.agents/skills/ui-code-review/SKILL.md) skill to audit semantic tokens, theme colors, and component boundaries.
 
