@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useI18n } from '@/i18n';
 import { type SupportedCurrency } from '@/i18n/types';
 import { type Transaction } from '@/data/transactions';
@@ -24,9 +24,16 @@ export function DashboardPage({ transactions: propTransactions }: DashboardPageP
   const today = finance.today;
   const { alerts } = useFinancialAlerts();
 
-  const rate = settings.exchangeRate?.rate;
-  const hasRate = rate !== null && rate !== undefined && rate > 0;
-  const [currencyScope, setCurrencyScope] = useState<'all' | SupportedCurrency>(hasRate ? 'all' : currency);
+  const [selectedScope, setSelectedScope] = useState<'all' | SupportedCurrency | null>(null);
+
+  // Ensure the 6-month Cash Flow Trends window is loaded beyond the initial 90-day workspace cutoff
+  useEffect(() => {
+    if (propTransactions || !finance.loadedFromDate) return;
+    const sixMonthStart = new Date(today.getFullYear(), today.getMonth() - 5, 1);
+    if (sixMonthStart.getTime() < finance.loadedFromDate.getTime()) {
+      void finance.ensureTransactionsLoaded(sixMonthStart);
+    }
+  }, [propTransactions, finance, today]);
 
   // Dynamic KPIs (KPI Card 4 uses alerts.length)
   const kpis = useMemo(() => {
@@ -41,8 +48,15 @@ export function DashboardPage({ transactions: propTransactions }: DashboardPageP
     );
   }, [transactions, finance.ledgers, settings, today, alerts.length, currency]);
 
-  // If exchange rate is not available, 'all' cannot be calculated; fallback to preferred currency
-  const effectiveScope: 'all' | SupportedCurrency = !kpis.hasRate && currencyScope === 'all' ? currency : currencyScope;
+  // Default to 'all' once exchange rate hydrates unless user explicitly chose a scope; fallback to preferred currency if rate is missing
+  const effectiveScope: 'all' | SupportedCurrency =
+    selectedScope === null
+      ? kpis.hasRate
+        ? 'all'
+        : currency
+      : !kpis.hasRate && selectedScope === 'all'
+        ? currency
+        : selectedScope;
 
   return (
     <div className="space-y-8">
@@ -82,7 +96,7 @@ export function DashboardPage({ transactions: propTransactions }: DashboardPageP
                   type="button"
                   variant="ghost"
                   size="sm"
-                  onClick={() => setCurrencyScope('all')}
+                  onClick={() => setSelectedScope('all')}
                   className={`h-7 px-3 text-xs font-medium rounded-lg transition-all ${
                     effectiveScope === 'all'
                       ? 'bg-theme-cyan/20 text-theme-cyan font-bold border border-theme-cyan/40 shadow-xs'
@@ -96,7 +110,7 @@ export function DashboardPage({ transactions: propTransactions }: DashboardPageP
                 type="button"
                 variant="ghost"
                 size="sm"
-                onClick={() => setCurrencyScope('BRL')}
+                onClick={() => setSelectedScope('BRL')}
                 className={`h-7 px-3 text-xs font-medium rounded-lg transition-all ${
                   effectiveScope === 'BRL'
                     ? 'bg-theme-cyan/20 text-theme-cyan font-bold border border-theme-cyan/40 shadow-xs'
@@ -109,7 +123,7 @@ export function DashboardPage({ transactions: propTransactions }: DashboardPageP
                 type="button"
                 variant="ghost"
                 size="sm"
-                onClick={() => setCurrencyScope('USD')}
+                onClick={() => setSelectedScope('USD')}
                 className={`h-7 px-3 text-xs font-medium rounded-lg transition-all ${
                   effectiveScope === 'USD'
                     ? 'bg-theme-cyan/20 text-theme-cyan font-bold border border-theme-cyan/40 shadow-xs'
