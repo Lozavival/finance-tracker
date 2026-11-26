@@ -91,7 +91,7 @@ export function DeleteMethodDialog({ method, onClose, transactions, onTransactio
     }
 
     const deletedName = method.name;
-    const targetMethod = availableReplacements.find(r => r.id === effectiveReplacementId);
+    const targetMethod = hasTransactions ? availableReplacements.find(r => r.id === effectiveReplacementId) : undefined;
 
     const p = dispatch({
       type: 'method/remove',
@@ -101,13 +101,22 @@ export function DeleteMethodDialog({ method, onClose, transactions, onTransactio
       },
     });
 
-    notify.successWhen(p, 'notifications.ops.methodDeleted', {
-      id: `method-delete-${method.id}`,
-      params: {
-        name: deletedName,
-        target: targetMethod ? targetMethod.name : '',
-      },
-    });
+    if (targetMethod) {
+      notify.successWhen(p, 'notifications.ops.methodDeletedReassigned', {
+        id: `method-delete-${method.id}`,
+        params: {
+          name: deletedName,
+          target: targetMethod.name,
+        },
+      });
+    } else {
+      notify.successWhen(p, 'notifications.ops.methodDeleted', {
+        id: `method-delete-${method.id}`,
+        params: {
+          name: deletedName,
+        },
+      });
+    }
 
     handleClose();
   }
