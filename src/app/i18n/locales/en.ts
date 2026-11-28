@@ -492,6 +492,7 @@ export const en = {
     noUpcomingItems: 'No upcoming items.',
     limit: 'Limit',
     limitUsage: 'Limit Usage',
+    currentLimitUsage: 'Current Limit Usage',
     used: 'Used',
     available: 'Available',
     closingDate: 'Closing: {date}',

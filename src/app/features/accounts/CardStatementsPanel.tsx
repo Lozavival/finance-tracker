@@ -1,11 +1,10 @@
 import { formatMonthYear, formatFull, getToday } from '@/data/dates';
 import { formatShort } from '@/data/dates';
-import { type CardStatement, getCardUsage } from '@/data/cardStatements';
+import { type CardStatement } from '@/data/cardStatements';
 import { Card } from '@/components/primitives/card';
 import { CreditCard } from 'lucide-react';
 import { useState, useMemo } from 'react';
 import { MonthPicker } from '@/components/shared/MonthPicker';
-import { ProgressBar } from '@/components/shared/ProgressBar';
 import { Badge } from '@/components/primitives/badge';
 import { useSettings } from '@/state/SettingsContext';
 import { useI18n } from '@/i18n';
@@ -16,10 +15,9 @@ type CardStatementsPanelProps = {
 };
 
 export function CardStatementsPanel({ accountId, statements }: CardStatementsPanelProps) {
-  const { settings, findAccount } = useSettings();
+  const { findAccount } = useSettings();
   const { t, formatCents, locale } = useI18n();
   const account = findAccount(accountId);
-  const usage = getCardUsage(statements, accountId, settings);
   const accountStatements = useMemo(
     () => statements.filter(s => s.accountId === accountId).reverse(),
     [statements, accountId],
@@ -74,16 +72,6 @@ export function CardStatementsPanel({ accountId, statements }: CardStatementsPan
         )}
       </div>
 
-      <div className="mb-6 p-4 bg-background/50 rounded-lg border border-border/50">
-        <div className="flex flex-wrap justify-between gap-2 text-sm mb-2">
-          <span className="text-muted-foreground">{t('accounts.limitUsage')}</span>
-          <span className="text-foreground tabular-nums">
-            {formatCents(usage.used)} / {formatCents(usage.limit)}
-          </span>
-        </div>
-        <ProgressBar value={usage.limit > 0 ? (usage.used / usage.limit) * 100 : 0} />
-      </div>
-
       {accountStatements.length > 0 && stmt ? (
         <div className="p-4 border border-border/50 rounded-lg">
           <div className="flex flex-col @sm:flex-row @sm:items-start justify-between mb-4 gap-3 @sm:gap-4">
@@ -99,7 +87,9 @@ export function CardStatementsPanel({ accountId, statements }: CardStatementsPan
               </div>
             </div>
             <div className="@sm:text-right shrink-0">
-              <div className="text-lg text-foreground font-medium tabular-nums">{formatCents(stmt.total)}</div>
+              <div className="text-lg text-foreground font-medium tabular-nums">
+                {formatCents(stmt.total, stmt.currency)}
+              </div>
               <Badge
                 variant={stmt.status === 'paid' ? 'emerald' : stmt.status === 'open' ? 'cyan' : 'amber'}
                 className="mt-1"

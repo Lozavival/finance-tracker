@@ -498,6 +498,7 @@ export const pt: Translations = {
     noUpcomingItems: 'Nenhum item futuro.',
     limit: 'Limite',
     limitUsage: 'Uso do limite',
+    currentLimitUsage: 'Uso atual do limite',
     used: 'Utilizado',
     available: 'Disponível',
     closingDate: 'Fechamento: {date}',

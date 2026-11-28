@@ -5,6 +5,7 @@ import { type AccountLedger, getAccountForecast } from '@/data/ledger';
 import { buildDailySeries } from '@/data/ledger';
 import { UpcomingList } from './UpcomingList';
 import { CardStatementsPanel } from './CardStatementsPanel';
+import { CardLimitUsageCard } from './CardLimitUsageCard';
 import { BalanceProjectionChart } from './BalanceProjectionChart';
 import { Card } from '@/components/primitives/card';
 import { Button } from '@/components/primitives/button';
@@ -402,6 +403,8 @@ export function AccountDetailPage({
           />
         </Card>
       </div>
+
+      <CardLimitUsageCard accountId={accountId} statements={finance.statements} />
 
       <CardStatementsPanel accountId={accountId} statements={finance.statements} />
 
