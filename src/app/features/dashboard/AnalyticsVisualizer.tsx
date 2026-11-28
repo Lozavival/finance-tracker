@@ -56,6 +56,39 @@ export function AnalyticsVisualizer({
     return calculateCumulativeSpendingPace(transactions, goalsConfig, today, currencyScope, currency, rate);
   }, [transactions, goalsConfig, today, currencyScope, currency, rate]);
 
+  const formatAxisTick = (val: number) => {
+    const abs = Math.abs(val);
+    const sign = val < 0 ? '-' : '';
+    if (abs >= 100_000_000) {
+      const millions = abs / 100_000_000;
+      const formatted = millions >= 10 ? Math.round(millions).toString() : millions.toFixed(1).replace(/\.0$/, '');
+      return `${sign}${currencySymbol}${formatted}M`;
+    }
+    if (abs >= 100_000 || abs === 0) {
+      return `${sign}${currencySymbol}${Math.round(abs / 100_000)}k`;
+    }
+    return `${sign}${currencySymbol}${Math.round(abs / 100)}`;
+  };
+
+  const computeYAxisWidth = (values: number[]) => {
+    let minVal = 0;
+    let maxVal = 0;
+    for (const val of values) {
+      if (val < minVal) minVal = val;
+      if (val > maxVal) maxVal = val;
+    }
+    const candidates = [minVal, maxVal, Math.round(minVal * 1.25), Math.round(maxVal * 1.25)];
+    const maxLen = candidates.reduce((longest, v) => Math.max(longest, formatAxisTick(v).length), 0);
+    return Math.max(60, maxLen * 8 + 12);
+  };
+
+  const cashFlowYAxisWidth = computeYAxisWidth(cashFlowData.flatMap(d => [d.income, d.expenses]));
+  const paceYAxisWidth = computeYAxisWidth(
+    paceData.flatMap(p =>
+      [p.currentMonthSpent, p.previousMonthSpent, p.targetPace].filter((v): v is number => v !== undefined),
+    ),
+  );
+
   const CashFlowTooltip = ({ active, payload }: TooltipProps<number, string>) => {
     if (active && payload && payload.length) {
       const data = payload[0].payload as MonthlyCashFlowPoint;
@@ -192,7 +225,7 @@ export function AnalyticsVisualizer({
       {activeTab === 'cash-flow' ? (
         <div className="h-72 w-full min-w-0">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={cashFlowData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+            <BarChart data={cashFlowData} margin={{ top: 10, right: 10, left: 4, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" opacity={0.6} />
               <XAxis
                 dataKey="label"
@@ -203,12 +236,13 @@ export function AnalyticsVisualizer({
                 axisLine={false}
               />
               <YAxis
+                width={cashFlowYAxisWidth}
                 stroke="var(--border)"
                 tick={{ fill: 'var(--muted-foreground)' }}
                 fontSize={12}
                 tickLine={false}
                 axisLine={false}
-                tickFormatter={val => `${currencySymbol}${Math.round(val / 100000)}k`}
+                tickFormatter={formatAxisTick}
               />
               <Tooltip content={<CashFlowTooltip />} />
               <Bar
@@ -231,7 +265,7 @@ export function AnalyticsVisualizer({
       ) : (
         <div className="h-72 w-full min-w-0">
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={paceData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+            <AreaChart data={paceData} margin={{ top: 10, right: 10, left: 4, bottom: 0 }}>
               <defs>
                 <linearGradient id="cyanPaceGrad" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor="var(--theme-cyan)" stopOpacity={0.35} />
@@ -249,12 +283,13 @@ export function AnalyticsVisualizer({
                 tickFormatter={d => t('dashboard.dayLabel', { day: d })}
               />
               <YAxis
+                width={paceYAxisWidth}
                 stroke="var(--border)"
                 tick={{ fill: 'var(--muted-foreground)' }}
                 fontSize={12}
                 tickLine={false}
                 axisLine={false}
-                tickFormatter={val => `${currencySymbol}${Math.round(val / 100000)}k`}
+                tickFormatter={formatAxisTick}
               />
               <Tooltip content={<PaceTooltip />} />
               <Line

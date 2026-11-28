@@ -75,7 +75,7 @@ export function CardStatementsPanel({ accountId, statements }: CardStatementsPan
       </div>
 
       <div className="mb-6 p-4 bg-background/50 rounded-lg border border-border/50">
-        <div className="flex justify-between text-sm mb-2">
+        <div className="flex flex-wrap justify-between gap-2 text-sm mb-2">
           <span className="text-muted-foreground">{t('accounts.limitUsage')}</span>
           <span className="text-foreground tabular-nums">
             {formatCents(usage.used)} / {formatCents(usage.limit)}

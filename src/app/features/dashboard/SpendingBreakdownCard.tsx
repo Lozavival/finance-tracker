@@ -38,6 +38,16 @@ export function SpendingBreakdownCard({ transactions, today, currencyScope = 'al
     );
   }, [transactions, settings, period, mode, today, currencyScope, currency, rate]);
 
+  const formattedTotal = formatCents(totalSpend, displayCurrency);
+  const totalTextSizeClass =
+    formattedTotal.length > 14
+      ? 'text-xs'
+      : formattedTotal.length > 11
+        ? 'text-sm'
+        : formattedTotal.length > 8
+          ? 'text-base'
+          : 'text-xl';
+
   const CustomPieTooltip = ({ active, payload }: TooltipProps<number, string>) => {
     if (active && payload && payload.length) {
       const data = payload[0].payload as CategoryBreakdownItem;
@@ -154,13 +164,17 @@ export function SpendingBreakdownCard({ transactions, today, currencyScope = 'al
               </ResponsiveContainer>
 
               {/* Total Spend Center Badge */}
-              <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center px-4">
-                <span className="text-[11px] uppercase font-bold text-muted-foreground tracking-wider truncate max-w-full">
-                  {t('dashboard.totalSpend')}
-                </span>
-                <span className="text-xl font-extrabold text-foreground tracking-tight mt-0.5 tabular-nums truncate max-w-full">
-                  {formatCents(totalSpend, displayCurrency)}
-                </span>
+              <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                <div className="flex flex-col items-center justify-center text-center max-w-28 w-full px-1">
+                  <span className="text-[11px] uppercase font-bold text-muted-foreground tracking-wider truncate max-w-full">
+                    {t('dashboard.totalSpend')}
+                  </span>
+                  <span
+                    className={`${totalTextSizeClass} font-extrabold text-foreground tracking-tight mt-0.5 tabular-nums truncate max-w-full`}
+                  >
+                    {formattedTotal}
+                  </span>
+                </div>
               </div>
             </div>
 

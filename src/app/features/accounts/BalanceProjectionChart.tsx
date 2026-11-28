@@ -20,10 +20,27 @@ export function BalanceProjectionChart({
   const chartData = series.map(s => ({ ...s, dateStr: formatShort(s.date, locale) }));
   const todayStr = formatShort(today, locale);
 
+  const yAxisWidth = (() => {
+    let minVal = 0;
+    let maxVal = 0;
+    for (const point of series) {
+      for (const val of [point.actual, point.projected]) {
+        if (val !== undefined) {
+          if (val < minVal) minVal = val;
+          if (val > maxVal) maxVal = val;
+        }
+      }
+    }
+    // Account for Recharts rounding the top/bottom ticks slightly beyond min/max
+    const candidates = [minVal, maxVal, Math.round(minVal * 1.25), Math.round(maxVal * 1.25)];
+    const maxLabelLen = candidates.reduce((longest, v) => Math.max(longest, formatCents(v, activeCurrency).length), 0);
+    return Math.max(60, maxLabelLen * 8 + 12);
+  })();
+
   return (
     <div className="h-[300px] w-full min-w-0">
       <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={chartData} margin={{ top: 25, right: 10, left: 0, bottom: 0 }}>
+        <AreaChart data={chartData} margin={{ top: 25, right: 10, left: 4, bottom: 0 }}>
           <defs>
             <linearGradient id="colorActual" x1="0" y1="0" x2="0" y2="1">
               <stop offset="5%" stopColor="var(--theme-cyan)" stopOpacity={0.3} />
@@ -48,6 +65,7 @@ export function BalanceProjectionChart({
             axisLine={false}
           />
           <YAxis
+            width={yAxisWidth}
             tickFormatter={v => formatCents(v, activeCurrency)}
             stroke="var(--border)"
             tick={{ fill: 'var(--muted-foreground)' }}

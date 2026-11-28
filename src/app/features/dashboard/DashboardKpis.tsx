@@ -71,31 +71,40 @@ export function DashboardKpisSection({ kpis, alerts }: DashboardKpisProps) {
           </div>
         </div>
 
-        <div className="relative z-10">
+        <div className="relative z-10 min-w-0">
           <p className="text-muted-foreground text-xs uppercase tracking-wider font-medium mb-1">
             {t('dashboard.netLiquidBalance')}
           </p>
           {kpis.hasRate && kpis.totalBalanceCents !== null ? (
-            <div>
-              <p className="text-foreground text-2xl font-bold tracking-tight mb-1">
+            <div className="min-w-0">
+              <p
+                className="text-foreground text-2xl font-bold tracking-tight mb-1 tabular-nums truncate"
+                title={formatCents(kpis.totalBalanceCents, currency)}
+              >
                 {formatCents(kpis.totalBalanceCents, currency)}
               </p>
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span className="truncate">
+              <div className="flex items-center justify-between text-xs text-muted-foreground min-w-0">
+                <span className="truncate tabular-nums">
                   {formatCents(kpis.balancesByCurrency.BRL, 'BRL')} · {formatCents(kpis.balancesByCurrency.USD, 'USD')}
                 </span>
                 <span className="shrink-0 ml-2 text-muted-foreground/80">{t('dashboard.vsLastMonth')}</span>
               </div>
             </div>
           ) : (
-            <div>
+            <div className="min-w-0">
               {kpis.hasMultipleCurrencies ? (
-                <div>
-                  <div className="space-y-0.5 mb-1.5">
-                    <p className="text-foreground text-xl font-bold tracking-tight">
+                <div className="min-w-0">
+                  <div className="space-y-0.5 mb-1.5 min-w-0">
+                    <p
+                      className="text-foreground text-xl font-bold tracking-tight tabular-nums truncate"
+                      title={formatCents(kpis.balancesByCurrency.BRL, 'BRL')}
+                    >
                       {formatCents(kpis.balancesByCurrency.BRL, 'BRL')}
                     </p>
-                    <p className="text-foreground text-xl font-bold tracking-tight">
+                    <p
+                      className="text-foreground text-xl font-bold tracking-tight tabular-nums truncate"
+                      title={formatCents(kpis.balancesByCurrency.USD, 'USD')}
+                    >
                       {formatCents(kpis.balancesByCurrency.USD, 'USD')}
                     </p>
                   </div>
@@ -105,8 +114,11 @@ export function DashboardKpisSection({ kpis, alerts }: DashboardKpisProps) {
                   </div>
                 </div>
               ) : (
-                <div>
-                  <p className="text-foreground text-2xl font-bold tracking-tight mb-1">
+                <div className="min-w-0">
+                  <p
+                    className="text-foreground text-2xl font-bold tracking-tight mb-1 tabular-nums truncate"
+                    title={formatCents(kpis.totalBalance)}
+                  >
                     {formatCents(kpis.totalBalance)}
                   </p>
                   <p className="text-xs text-muted-foreground">{t('dashboard.vsLastMonth')}</p>
@@ -133,22 +145,23 @@ export function DashboardKpisSection({ kpis, alerts }: DashboardKpisProps) {
           </div>
         </div>
 
-        <div className="relative z-10">
+        <div className="relative z-10 min-w-0">
           <p className="text-muted-foreground text-xs uppercase tracking-wider font-medium mb-1">
             {t('dashboard.monthlyCashFlow')}
           </p>
           {kpis.hasRate && kpis.netSavingsCents !== null ? (
-            <div>
+            <div className="min-w-0">
               <p
-                className={`text-2xl font-bold tracking-tight mb-1 ${
+                className={`text-2xl font-bold tracking-tight mb-1 tabular-nums truncate ${
                   isCashFlowPositive ? 'text-theme-green' : 'text-theme-red'
                 }`}
+                title={`${isCashFlowPositive ? '+' : ''}${formatCents(kpis.netSavingsCents, currency)}`}
               >
                 {isCashFlowPositive ? '+' : ''}
                 {formatCents(kpis.netSavingsCents, currency)}
               </p>
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span className="truncate">
+              <div className="flex items-center justify-between text-xs text-muted-foreground min-w-0">
+                <span className="truncate tabular-nums">
                   {hasMultiCurrencyCashFlow ? (
                     <>
                       {brlNetCents >= 0 ? '+' : ''}
@@ -163,22 +176,24 @@ export function DashboardKpisSection({ kpis, alerts }: DashboardKpisProps) {
               </div>
             </div>
           ) : (
-            <div>
+            <div className="min-w-0">
               {hasMultiCurrencyCashFlow || hasForeignCashFlowWithoutRate ? (
-                <div>
-                  <div className="space-y-0.5 mb-1.5">
+                <div className="min-w-0">
+                  <div className="space-y-0.5 mb-1.5 min-w-0">
                     <p
-                      className={`text-xl font-bold tracking-tight ${
+                      className={`text-xl font-bold tracking-tight tabular-nums truncate ${
                         brlNetCents >= 0 ? 'text-theme-green' : 'text-theme-red'
                       }`}
+                      title={`${brlNetCents >= 0 ? '+' : ''}${formatCents(brlNetCents, 'BRL')}`}
                     >
                       {brlNetCents >= 0 ? '+' : ''}
                       {formatCents(brlNetCents, 'BRL')}
                     </p>
                     <p
-                      className={`text-xl font-bold tracking-tight ${
+                      className={`text-xl font-bold tracking-tight tabular-nums truncate ${
                         usdNetCents >= 0 ? 'text-theme-green' : 'text-theme-red'
                       }`}
+                      title={`${usdNetCents >= 0 ? '+' : ''}${formatCents(usdNetCents, 'USD')}`}
                     >
                       {usdNetCents >= 0 ? '+' : ''}
                       {formatCents(usdNetCents, 'USD')}
@@ -190,11 +205,12 @@ export function DashboardKpisSection({ kpis, alerts }: DashboardKpisProps) {
                   </div>
                 </div>
               ) : (
-                <div>
+                <div className="min-w-0">
                   <p
-                    className={`text-2xl font-bold tracking-tight mb-1 ${
+                    className={`text-2xl font-bold tracking-tight mb-1 tabular-nums truncate ${
                       isCashFlowPositive ? 'text-theme-green' : 'text-theme-red'
                     }`}
+                    title={`${isCashFlowPositive ? '+' : ''}${formatCents(kpis.netSavings)}`}
                   >
                     {isCashFlowPositive ? '+' : ''}
                     {formatCents(kpis.netSavings)}
@@ -227,17 +243,27 @@ export function DashboardKpisSection({ kpis, alerts }: DashboardKpisProps) {
           </div>
         </div>
 
-        <div className="relative z-10">
+        <div className="relative z-10 min-w-0">
           <div className="flex items-center justify-between mb-1">
             <p className="text-muted-foreground text-xs uppercase tracking-wider font-medium">
               {t('dashboard.budgetStatus')}
             </p>
-            <span className="text-xs font-bold text-foreground">{kpis.budgetPercentUsed.toFixed(0)}%</span>
+            <span className="text-xs font-bold text-foreground tabular-nums">{kpis.budgetPercentUsed.toFixed(0)}%</span>
           </div>
-          <p className="text-foreground text-2xl font-bold tracking-tight mb-2">
-            {formatCents(kpis.budgetSpent)}
-            <span className="text-xs font-normal text-muted-foreground ml-1.5">/ {formatCents(kpis.budgetBase)}</span>
-          </p>
+          <div className="flex flex-wrap items-baseline gap-x-1.5 mb-2 min-w-0">
+            <span
+              className="text-foreground text-2xl font-bold tracking-tight tabular-nums truncate max-w-full"
+              title={formatCents(kpis.budgetSpent)}
+            >
+              {formatCents(kpis.budgetSpent)}
+            </span>
+            <span
+              className="text-xs font-normal text-muted-foreground tabular-nums truncate max-w-full"
+              title={formatCents(kpis.budgetBase)}
+            >
+              / {formatCents(kpis.budgetBase)}
+            </span>
+          </div>
           <ProgressBar
             value={Math.min(kpis.budgetPercentUsed, 100)}
             color={isBudgetPacingGood ? 'var(--theme-blue)' : 'var(--theme-orange)'}
