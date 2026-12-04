@@ -35,7 +35,7 @@ import { CategoryChip } from '@/components/shared/CategoryChip';
 import { InlineAlert } from '@/components/shared/InlineAlert';
 import { getIcon } from '@/data/icons';
 import { TRANSFER_TYPE_ID, getAccountCurrencies } from '@/data/settings';
-import { convertAmount, centsToDollars, dollarsToCents } from '@/data/currency';
+import { convertAmount, centsToDollars, dollarsToCents, parseDecimalInput } from '@/data/currency';
 import { type SupportedCurrency } from '@/i18n/types';
 import { useI18n } from '@/i18n';
 
@@ -134,9 +134,9 @@ export function TransactionFormDialog({
 
   const effectiveRateDisplay = useMemo(() => {
     if (!isCrossTransfer) return null;
-    const numSent = Number(value);
-    const numReceived = Number(toValue);
-    if (!numSent || !numReceived || numSent <= 0 || numReceived <= 0) return null;
+    const numSent = parseDecimalInput(value);
+    const numReceived = parseDecimalInput(toValue);
+    if (!Number.isFinite(numSent) || !Number.isFinite(numReceived) || numSent <= 0 || numReceived <= 0) return null;
 
     if (fromCurrency === 'BRL' && toCurrency === 'USD') {
       return (numSent / numReceived).toFixed(2);
@@ -149,8 +149,8 @@ export function TransactionFormDialog({
 
   function handleApplyLiveRate() {
     if (!settings.exchangeRate.rate) return;
-    const numSent = Number(value);
-    if (!numSent || numSent <= 0) return;
+    const numSent = parseDecimalInput(value);
+    if (!Number.isFinite(numSent) || numSent <= 0) return;
     const converted = convertAmount(numSent, fromCurrency, toCurrency, settings.exchangeRate.rate);
     if (converted !== null) {
       setToValue(converted.toFixed(2));
@@ -349,8 +349,8 @@ export function TransactionFormDialog({
     event.preventDefault();
     const nextErrors: FormErrors = {};
     const normalizedDescription = description.trim();
-    const normalizedValue = Number(value);
-    const normalizedToValue = isCrossTransfer ? Number(toValue) : normalizedValue;
+    const normalizedValue = parseDecimalInput(value);
+    const normalizedToValue = isCrossTransfer ? parseDecimalInput(toValue) : normalizedValue;
 
     if (mode !== 'transfer' && !normalizedDescription) {
       nextErrors.description = t('transactions.errors.enterDescription');
@@ -580,9 +580,8 @@ export function TransactionFormDialog({
                       </Label>
                       <Input
                         id="transaction-value"
-                        type="number"
-                        min="0.01"
-                        step="0.01"
+                        type="text"
+                        inputMode="decimal"
                         value={value}
                         onChange={event => setValue(event.target.value)}
                         placeholder={t('transactions.amountPlaceholder')}
@@ -651,7 +650,10 @@ export function TransactionFormDialog({
                           <InstallmentsField
                             value={installments}
                             onChange={setInstallments}
-                            totalValue={dollarsToCents(Number(value) || 0)}
+                            totalValue={(() => {
+                              const parsed = parseDecimalInput(value);
+                              return Number.isFinite(parsed) && parsed > 0 ? dollarsToCents(parsed) : 0;
+                            })()}
                             currency={currency}
                           />
                         )}
@@ -756,9 +758,8 @@ export function TransactionFormDialog({
                       </Label>
                       <Input
                         id="transaction-value"
-                        type="number"
-                        min="0.01"
-                        step="0.01"
+                        type="text"
+                        inputMode="decimal"
                         value={value}
                         onChange={event => setValue(event.target.value)}
                         placeholder={t('transactions.amountPlaceholder')}
@@ -775,9 +776,8 @@ export function TransactionFormDialog({
                         </Label>
                         <Input
                           id="transaction-to-value"
-                          type="number"
-                          min="0.01"
-                          step="0.01"
+                          type="text"
+                          inputMode="decimal"
                           value={toValue}
                           onChange={event => setToValue(event.target.value)}
                           placeholder={t('transactions.amountPlaceholder')}

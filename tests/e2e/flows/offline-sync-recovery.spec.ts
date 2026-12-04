@@ -31,7 +31,7 @@ test.describe('Flow 12: Offline Mode & Network Sync Failure Recovery', () => {
     await expect(txDialog).toBeVisible();
 
     await txDialog.getByRole('textbox', { name: /description/i }).fill('Network Fault Test');
-    await txDialog.getByRole('spinbutton', { name: /value/i }).fill('50.00');
+    await txDialog.getByRole('textbox', { name: /value/i }).fill('50.00');
     await txDialog.getByRole('button', { name: /add transaction|save/i }).click();
 
     // Close transaction dialog if still open
@@ -60,7 +60,7 @@ test.describe('Flow 12: Offline Mode & Network Sync Failure Recovery', () => {
     await expect(txDialog).toBeVisible();
 
     await txDialog.getByRole('textbox', { name: /description/i }).fill('Healthy Recovered Tx');
-    await txDialog.getByRole('spinbutton', { name: /value/i }).fill('75.00');
+    await txDialog.getByRole('textbox', { name: /value/i }).fill('75.00');
     await txDialog.getByRole('button', { name: /add transaction|save/i }).click();
     await expect(txDialog).not.toBeVisible();
 

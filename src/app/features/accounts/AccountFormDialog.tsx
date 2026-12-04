@@ -27,6 +27,7 @@ import {
   getAccountOpeningBalance,
 } from '@/data/settings';
 import { type SupportedCurrency } from '@/i18n/types';
+import { dollarsToCents, parseDecimalInput } from '@/data/currency';
 import { type Transaction } from '@/data/transactions';
 import { useSettings } from '@/state/SettingsContext';
 import { getToday } from '@/data/dates';
@@ -317,19 +318,19 @@ export function AccountFormDialog({
 
     const openingBalances: Partial<Record<SupportedCurrency, number>> = {};
     if (currencies.includes('BRL')) {
-      const numBRL = Number(openingBalanceBRL);
-      if (isNaN(numBRL)) {
+      const numBRL = parseDecimalInput(openingBalanceBRL);
+      if (!Number.isFinite(numBRL)) {
         nextErrors.openingBalanceBRL = t('accounts.errors.validOpeningBalance');
       } else {
-        openingBalances.BRL = Math.round(numBRL * 100);
+        openingBalances.BRL = dollarsToCents(numBRL);
       }
     }
     if (currencies.includes('USD')) {
-      const numUSD = Number(openingBalanceUSD);
-      if (isNaN(numUSD)) {
+      const numUSD = parseDecimalInput(openingBalanceUSD);
+      if (!Number.isFinite(numUSD)) {
         nextErrors.openingBalanceUSD = t('accounts.errors.validOpeningBalance');
       } else {
-        openingBalances.USD = Math.round(numUSD * 100);
+        openingBalances.USD = dollarsToCents(numUSD);
       }
     }
 
@@ -543,8 +544,8 @@ export function AccountFormDialog({
                     </span>
                     <Input
                       id="opening-balance-brl"
-                      type="number"
-                      step="0.01"
+                      type="text"
+                      inputMode="decimal"
                       value={openingBalanceBRL}
                       onChange={e => setOpeningBalanceBRL(e.target.value)}
                       placeholder="0.00"
@@ -566,8 +567,8 @@ export function AccountFormDialog({
                     </span>
                     <Input
                       id="opening-balance-usd"
-                      type="number"
-                      step="0.01"
+                      type="text"
+                      inputMode="decimal"
                       value={openingBalanceUSD}
                       onChange={e => setOpeningBalanceUSD(e.target.value)}
                       placeholder="0.00"

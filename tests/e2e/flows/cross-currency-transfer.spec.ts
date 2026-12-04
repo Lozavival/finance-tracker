@@ -18,8 +18,8 @@ test.describe('Flow 11: Cross-Currency Transfer & Currency Scope Filter', () => 
     await txDialog.getByRole('radio', { name: /transfer/i }).click();
 
     // 3. Fill Cross-Currency Amounts: Send $100.00 USD, Receive R$ 550.00 BRL
-    await txDialog.getByRole('spinbutton', { name: /amount to send/i }).fill('100.00');
-    await txDialog.getByRole('spinbutton', { name: /amount to receive/i }).fill('550.00');
+    await txDialog.getByRole('textbox', { name: /amount to send/i }).fill('100.00');
+    await txDialog.getByRole('textbox', { name: /amount to receive/i }).fill('550.00');
 
     // Verify effective rate indicator
     await expect(txDialog.getByText(/1 USD = R\$ 5.50/i)).toBeVisible();

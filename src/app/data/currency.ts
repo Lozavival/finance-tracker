@@ -27,6 +27,44 @@ export function dollarsToCents(dollars: number): number {
   return Math.round(dollars * 100);
 }
 
+/**
+ * Parses a user-entered decimal string, accepting both '.' and ',' as decimal
+ * separators (e.g. "31,50", "31.50", "1.234,56", "1,234.56").
+ */
+export function parseDecimalInput(raw: string): number {
+  const trimmed = raw.trim().replace(/\s+/g, '');
+  if (!trimmed) return Number.NaN;
+
+  const lastComma = trimmed.lastIndexOf(',');
+  const lastDot = trimmed.lastIndexOf('.');
+  let normalized = trimmed;
+
+  if (lastComma !== -1 && lastDot !== -1) {
+    if (lastComma > lastDot) {
+      // e.g. "1.234,56" -> require strict dot-thousands grouping before stripping dots
+      if (!/^[+-]?\d{1,3}(\.\d{3})+(,\d*)?$/.test(trimmed)) return Number.NaN;
+      normalized = trimmed.replace(/\./g, '').replace(',', '.');
+    } else {
+      // e.g. "1,234.56" -> require strict comma-thousands grouping before stripping commas
+      if (!/^[+-]?\d{1,3}(,\d{3})+(\.\d*)?$/.test(trimmed)) return Number.NaN;
+      normalized = trimmed.replace(/,/g, '');
+    }
+  } else if (lastComma !== -1) {
+    // Only comma(s) present: reject multiple commas like "12,,34"
+    if (trimmed.indexOf(',') !== lastComma) return Number.NaN;
+    normalized = trimmed.replace(',', '.');
+  } else if (lastDot !== -1) {
+    // Only dot(s) present: reject multiple dots like "12..34"
+    if (trimmed.indexOf('.') !== lastDot) return Number.NaN;
+  }
+
+  if (!/^[+-]?(\d+\.?\d*|\.\d+)$/.test(normalized)) {
+    return Number.NaN;
+  }
+  const parsed = Number(normalized);
+  return Number.isFinite(parsed) ? parsed : Number.NaN;
+}
+
 export function formatCents(cents: number, currency: SupportedCurrency = 'USD', locale = 'en-US'): string {
   try {
     return new Intl.NumberFormat(locale, {

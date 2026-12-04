@@ -17,7 +17,7 @@ test.describe('Flow 13: Accrual vs Cash Basis Transaction Table Toggle', () => {
     await expect(txDialog).toBeVisible();
 
     await txDialog.getByRole('textbox', { name: /description/i }).fill('Designer Standing Desk');
-    await txDialog.getByRole('spinbutton', { name: /value/i }).fill('600.00');
+    await txDialog.getByRole('textbox', { name: /value/i }).fill('600.00');
 
     // Fill installments input (default account Bank of America supports installments)
     const installmentsInput = txDialog.getByLabel(/installments/i);

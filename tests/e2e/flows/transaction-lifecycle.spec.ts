@@ -18,7 +18,7 @@ test.describe('Flow 1: Single Transaction Lifecycle & Undo', () => {
 
     // 2. Fill Transaction Form
     await dialog.getByRole('textbox', { name: /description/i }).fill('Family Dinner');
-    await dialog.getByRole('spinbutton', { name: /value/i }).fill('120.50');
+    await dialog.getByRole('textbox', { name: /value/i }).fill('120.50');
 
     // 3. Save Transaction
     await dialog.getByRole('button', { name: /add transaction/i }).click();

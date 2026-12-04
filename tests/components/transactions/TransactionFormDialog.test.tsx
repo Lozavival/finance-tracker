@@ -89,4 +89,36 @@ describe('TransactionFormDialog Component', () => {
     expect(draft.transaction.description).toBe('Coffee and Pastry');
     expect(draft.transaction.value).toBe(1250);
   });
+
+  it('accepts comma as decimal separator when submitting transaction value', async () => {
+    const onSave = vi.fn();
+
+    renderWithProviders(
+      <TransactionFormDialog
+        open={true}
+        editing={null}
+        defaultDate={defaultDate}
+        defaultAccount="test-checking"
+        onOpenChange={vi.fn()}
+        onSave={onSave}
+      />,
+      { initialSettings },
+    );
+
+    const descInput = await screen.findByLabelText(/description/i);
+    fireEvent.change(descInput, { target: { value: 'Padaria' } });
+
+    const valueInput = document.getElementById('transaction-value') as HTMLInputElement;
+    expect(valueInput).toHaveAttribute('type', 'text');
+    expect(valueInput).toHaveAttribute('inputmode', 'decimal');
+    fireEvent.change(valueInput, { target: { value: '31,50' } });
+
+    const submitBtn = screen.getByRole('button', { name: /^add transaction$/i });
+    fireEvent.submit(submitBtn.closest('form')!);
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+    const draft = onSave.mock.calls[0][0];
+    expect(draft.kind).toBe('single');
+    expect(draft.transaction.value).toBe(3150);
+  });
 });

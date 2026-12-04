@@ -18,7 +18,7 @@ test.describe('Flow 2: Cent-Exact Installments Plan', () => {
 
     // 2. Fill Form with $100.00 and 3 Installments
     await dialog.getByRole('textbox', { name: /description/i }).fill('Electronics Purchase');
-    await dialog.getByRole('spinbutton', { name: /value/i }).fill('100.00');
+    await dialog.getByRole('textbox', { name: /value/i }).fill('100.00');
 
     const installmentsInput = dialog.getByLabel(/installments/i);
     await installmentsInput.fill('3');

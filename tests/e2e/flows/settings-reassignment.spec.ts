@@ -33,7 +33,7 @@ test.describe('Flow 7: Custom Types & Mandatory Reassignment', () => {
     await expect(txDialog).toBeVisible();
 
     await txDialog.getByRole('textbox', { name: /description/i }).fill('Consulting Session');
-    const valueInput = txDialog.getByRole('spinbutton', { name: /value/i });
+    const valueInput = txDialog.getByRole('textbox', { name: /value/i });
     await valueInput.fill('250.00');
 
     // Select "Consulting" category from OptionSelect dropdown

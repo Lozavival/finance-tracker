@@ -28,7 +28,7 @@ test.describe('Flow 5: Recurring Subscriptions & Cancellation Cutoff', () => {
 
     // 4. Fill form for Netflix Subscription and Submit via Enter
     await txDialog.getByRole('textbox', { name: /description/i }).fill('Netflix Subscription');
-    const valueInput = txDialog.getByRole('spinbutton', { name: /value/i });
+    const valueInput = txDialog.getByRole('textbox', { name: /value/i });
     await valueInput.fill('19.99');
     await valueInput.press('Enter');
 

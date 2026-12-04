@@ -45,7 +45,7 @@ test.describe('Flow 8: Budget Goals & Smart Insights Alerts', () => {
     await expect(txDialog).toBeVisible();
 
     await txDialog.getByRole('textbox', { name: /description/i }).fill('TypeScript Masterclass');
-    const valueInput = txDialog.getByRole('spinbutton', { name: /value/i });
+    const valueInput = txDialog.getByRole('textbox', { name: /value/i });
     await valueInput.fill('43.00');
 
     // Select category "Online Courses"
@@ -91,7 +91,7 @@ test.describe('Flow 8: Budget Goals & Smart Insights Alerts', () => {
     await expect(txDialog).toBeVisible();
 
     await txDialog.getByRole('textbox', { name: /description/i }).fill('Design Patterns Book');
-    const valInput2 = txDialog.getByRole('spinbutton', { name: /value/i });
+    const valInput2 = txDialog.getByRole('textbox', { name: /value/i });
     await valInput2.fill('10.00');
 
     await txDialog.getByRole('combobox', { name: /category/i }).click();

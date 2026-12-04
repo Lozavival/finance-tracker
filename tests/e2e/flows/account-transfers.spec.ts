@@ -22,8 +22,8 @@ test.describe('Flow 4: Double-Entry Account Transfers', () => {
     await expect(transferRadio).toHaveAttribute('data-state', 'on');
 
     // 3. Fill Values for Transfer
-    await dialog.getByRole('spinbutton', { name: /amount to send/i }).fill('300.00');
-    await dialog.getByRole('spinbutton', { name: /amount to receive/i }).fill('1500.00');
+    await dialog.getByRole('textbox', { name: /amount to send/i }).fill('300.00');
+    await dialog.getByRole('textbox', { name: /amount to receive/i }).fill('1500.00');
 
     // 4. Save Transfer
     await dialog.getByRole('button', { name: /add transaction/i }).click();

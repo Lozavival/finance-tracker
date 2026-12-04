@@ -35,4 +35,29 @@ describe('AccountFormDialog Component', () => {
 
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
+
+  it('accepts comma decimal separator for opening balance', () => {
+    const onSave = vi.fn();
+
+    renderWithProviders(
+      <AccountFormDialog
+        open={true}
+        onOpenChange={vi.fn()}
+        account={TEST_CHECKING_ACCOUNT}
+        transactions={[]}
+        onSave={onSave}
+      />,
+    );
+
+    const balanceInput = document.getElementById('opening-balance-usd') as HTMLInputElement;
+    expect(balanceInput).toHaveAttribute('type', 'text');
+    expect(balanceInput).toHaveAttribute('inputmode', 'decimal');
+    fireEvent.change(balanceInput, { target: { value: '500,25' } });
+
+    const submitBtn = screen.getByRole('button', { name: /save changes/i });
+    fireEvent.submit(submitBtn.closest('form')!);
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave.mock.calls[0][0].openingBalances.USD).toBe(50025);
+  });
 });

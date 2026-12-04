@@ -41,7 +41,7 @@ test.describe('Flow 9: Full-Text Search & Keyboard Navigation', () => {
     const txDialog = page.getByRole('dialog');
     await expect(txDialog).toBeVisible();
     await expect(txDialog.getByRole('textbox', { name: /description/i })).toHaveValue("Dinner at Mario's");
-    await expect(txDialog.getByRole('spinbutton', { name: /value/i })).toHaveValue('85');
+    await expect(txDialog.getByRole('textbox', { name: /value/i })).toHaveValue('85');
   });
 });
 

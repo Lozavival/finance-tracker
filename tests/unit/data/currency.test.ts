@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   centsToDollars,
   dollarsToCents,
+  parseDecimalInput,
   formatCents,
   convertAmount,
   convertCents,
@@ -176,5 +177,32 @@ describe('Currency & Exchange Rate Engine', () => {
       });
     });
   });
-});
 
+  describe('parseDecimalInput', () => {
+    it('parses dot and comma decimal separators', () => {
+      expect(parseDecimalInput('31.50')).toBe(31.5);
+      expect(parseDecimalInput('31,50')).toBe(31.5);
+      expect(parseDecimalInput(',75')).toBe(0.75);
+      expect(parseDecimalInput('100,')).toBe(100);
+      expect(parseDecimalInput('-42,15')).toBe(-42.15);
+    });
+
+    it('parses formatted numbers with thousand separators', () => {
+      expect(parseDecimalInput('1.234,56')).toBe(1234.56);
+      expect(parseDecimalInput('1,234.56')).toBe(1234.56);
+    });
+
+    it('rejects empty, malformed, or non-finite numeric strings', () => {
+      expect(parseDecimalInput('')).toBeNaN();
+      expect(parseDecimalInput('   ')).toBeNaN();
+      expect(parseDecimalInput('12,,34')).toBeNaN();
+      expect(parseDecimalInput('12..34')).toBeNaN();
+      expect(parseDecimalInput('12,34.')).toBeNaN();
+      expect(parseDecimalInput('12.34,')).toBeNaN();
+      expect(parseDecimalInput('1..234,56')).toBeNaN();
+      expect(parseDecimalInput('1.2,34')).toBeNaN();
+      expect(parseDecimalInput('9'.repeat(400))).toBeNaN();
+      expect(parseDecimalInput('abc')).toBeNaN();
+    });
+  });
+});
