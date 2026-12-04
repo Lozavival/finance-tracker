@@ -14,7 +14,7 @@ This document describes the operational user journeys of the Finance Tracker app
 2. The transaction dialog opens with single expense mode selected by default.
 3. User selects flow direction: "Expense" (styled with red/orange theme accents) or "Income" (styled with green theme accents).
 4. User enters description, transaction date, amount, account, category type, and payment method.
-5. If required fields are missing or amount is non-positive, validation highlights invalid fields with inline error messages → **END**.
+5. If required fields are missing, the amount is non-positive, or the transaction date is earlier than the selected account's opening date, validation highlights invalid fields with inline error messages and blocks saving → **END**.
 6. User clicks "Add Transaction"; dialog closes, transaction is appended to the ledger, and the record is persisted to the database.
 7. A temporary success notification confirms the creation.
 8. The transaction appears in the monthly transactions table with signed monetary formatting and category chip; Dashboard KPI cards (Total Balance, Inflow, Outflow, Net Savings) recalculate in real-time.

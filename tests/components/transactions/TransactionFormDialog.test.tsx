@@ -121,4 +121,63 @@ describe('TransactionFormDialog Component', () => {
     expect(draft.kind).toBe('single');
     expect(draft.transaction.value).toBe(3150);
   });
+
+  it('blocks submitting when transaction date is before account opening date', () => {
+    const onSave = vi.fn();
+    const earlierDate = parseLocalDate('2025-12-25'); // TEST_CHECKING_ACCOUNT opens 2026-01-01
+
+    renderWithProviders(
+      <TransactionFormDialog
+        open={true}
+        editing={null}
+        defaultDate={earlierDate}
+        defaultAccount="test-checking"
+        onOpenChange={vi.fn()}
+        onSave={onSave}
+      />,
+      { initialSettings },
+    );
+
+    const descInput = screen.getByLabelText(/description/i);
+    fireEvent.change(descInput, { target: { value: 'Before opening' } });
+
+    const valueInput = document.getElementById('transaction-value') as HTMLInputElement;
+    fireEvent.change(valueInput, { target: { value: '31' } });
+
+    const submitBtn = screen.getByRole('button', { name: /^add transaction$/i });
+    fireEvent.submit(submitBtn.closest('form')!);
+
+    expect(onSave).not.toHaveBeenCalled();
+    const matches = screen.getAllByText(/cannot be earlier than .* opening date.*2026/i);
+    expect(matches).toHaveLength(1);
+  });
+
+  it('blocks transfer submission when date is before origin or destination account opening date', () => {
+    const onSave = vi.fn();
+    const earlierDate = parseLocalDate('2025-12-25'); // TEST_CHECKING_ACCOUNT & TEST_SAVINGS_ACCOUNT open 2026-01-01
+
+    renderWithProviders(
+      <TransactionFormDialog
+        open={true}
+        editing={null}
+        defaultDate={earlierDate}
+        defaultAccount="test-checking"
+        onOpenChange={vi.fn()}
+        onSave={onSave}
+      />,
+      { initialSettings },
+    );
+
+    fireEvent.click(screen.getByRole('radio', { name: /transfer/i }));
+
+    const valueInput = document.getElementById('transaction-value') as HTMLInputElement;
+    fireEvent.change(valueInput, { target: { value: '50,00' } });
+
+    const submitBtn = screen.getByRole('button', { name: /^add transaction$/i });
+    fireEvent.submit(submitBtn.closest('form')!);
+
+    expect(onSave).not.toHaveBeenCalled();
+    const matches = screen.getAllByText(/cannot be earlier than .* opening date.*2026/i);
+    expect(matches).toHaveLength(1);
+  });
 });

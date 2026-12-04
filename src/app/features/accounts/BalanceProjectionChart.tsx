@@ -20,21 +20,21 @@ export function BalanceProjectionChart({
   const chartData = series.map(s => ({ ...s, dateStr: formatShort(s.date, locale) }));
   const todayStr = formatShort(today, locale);
 
-  const yAxisWidth = (() => {
-    let minVal = 0;
-    let maxVal = 0;
+  const { minVal, yAxisWidth } = (() => {
+    let min = 0;
+    let max = 0;
     for (const point of series) {
       for (const val of [point.actual, point.projected]) {
         if (val !== undefined) {
-          if (val < minVal) minVal = val;
-          if (val > maxVal) maxVal = val;
+          if (val < min) min = val;
+          if (val > max) max = val;
         }
       }
     }
     // Account for Recharts rounding the top/bottom ticks slightly beyond min/max
-    const candidates = [minVal, maxVal, Math.round(minVal * 1.25), Math.round(maxVal * 1.25)];
+    const candidates = [min, max, Math.round(min * 1.25), Math.round(max * 1.25)];
     const maxLabelLen = candidates.reduce((longest, v) => Math.max(longest, formatCents(v, activeCurrency).length), 0);
-    return Math.max(60, maxLabelLen * 8 + 12);
+    return { minVal: min, yAxisWidth: Math.max(60, maxLabelLen * 8 + 12) };
   })();
 
   return (
@@ -88,6 +88,7 @@ export function BalanceProjectionChart({
             strokeDasharray="3 3"
             label={{ position: 'top', value: t('common.today'), fill: 'var(--muted-foreground)', fontSize: 12 }}
           />
+          {minVal < 0 && <ReferenceLine y={0} stroke="var(--border)" strokeDasharray="3 3" />}
 
           <Area
             type="monotone"

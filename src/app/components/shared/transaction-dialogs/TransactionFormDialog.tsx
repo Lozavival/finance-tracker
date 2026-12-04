@@ -35,6 +35,7 @@ import { CategoryChip } from '@/components/shared/CategoryChip';
 import { InlineAlert } from '@/components/shared/InlineAlert';
 import { getIcon } from '@/data/icons';
 import { TRANSFER_TYPE_ID, getAccountCurrencies } from '@/data/settings';
+import { formatFull } from '@/data/dates';
 import { convertAmount, centsToDollars, dollarsToCents, parseDecimalInput } from '@/data/currency';
 import { type SupportedCurrency } from '@/i18n/types';
 import { useI18n } from '@/i18n';
@@ -65,7 +66,7 @@ export function TransactionFormDialog({
   onSave,
 }: TransactionFormDialogProps) {
   const { settings, typesByDirection, findAccount, isCreditCard, getAllowedPaymentMethodIds } = useSettings();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
 
   const [mode, setMode] = useState<DialogMode>('expense');
   const [description, setDescription] = useState('');
@@ -345,6 +346,21 @@ export function TransactionFormDialog({
   const isUncheckingRecurrence = editing?.kind === 'recurring' && !isRecurring;
   const isEditingInstallments = editing?.kind === 'installments';
 
+  const beforeOpeningAccount = useMemo(() => {
+    if (!date) return null;
+    if (mode === 'transfer') {
+      const fromAcc = findAccount(fromAccountId);
+      if (fromAcc && date.getTime() < fromAcc.openingDate.getTime()) return fromAcc;
+      const toAcc = findAccount(toAccountId);
+      if (toAcc && date.getTime() < toAcc.openingDate.getTime()) return toAcc;
+      return null;
+    }
+    if (selectedAccount && date.getTime() < selectedAccount.openingDate.getTime()) {
+      return selectedAccount;
+    }
+    return null;
+  }, [date, mode, findAccount, fromAccountId, toAccountId, selectedAccount]);
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const nextErrors: FormErrors = {};
@@ -366,6 +382,11 @@ export function TransactionFormDialog({
     }
     if (!date) {
       nextErrors.date = t('transactions.errors.chooseDate');
+    } else if (beforeOpeningAccount) {
+      nextErrors.date = t('transactions.errors.beforeOpeningDate', {
+        account: beforeOpeningAccount.name,
+        date: formatFull(beforeOpeningAccount.openingDate, locale),
+      });
     }
     if (mode === 'transfer') {
       if (!fromAccountId || !toAccountId) {
@@ -817,6 +838,14 @@ export function TransactionFormDialog({
               )}
               {isUncheckingRecurrence && (
                 <InlineAlert variant="warning">{t('transactions.disableRecurrenceWarning')}</InlineAlert>
+              )}
+              {beforeOpeningAccount && !errors.date && (
+                <InlineAlert variant="warning">
+                  {t('transactions.errors.beforeOpeningDate', {
+                    account: beforeOpeningAccount.name,
+                    date: formatFull(beforeOpeningAccount.openingDate, locale),
+                  })}
+                </InlineAlert>
               )}
             </div>
 

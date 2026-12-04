@@ -340,6 +340,7 @@ export const pt: Translations = {
       enterValue: 'Informe um valor maior que zero.',
       valueTooSmall: 'O valor total é muito baixo para ser parcelado.',
       chooseDate: 'Escolha a data da transação.',
+      beforeOpeningDate: 'A data não pode ser anterior à data de abertura de {account} ({date}).',
       differentAccounts: 'As contas de origem e destino devem ser diferentes.',
       selectAccount: 'Selecione uma conta.',
       selectCategory: 'Selecione uma categoria.',
