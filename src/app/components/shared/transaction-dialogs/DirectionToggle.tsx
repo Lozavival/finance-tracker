@@ -10,6 +10,27 @@ type DirectionToggleProps = {
   onChange: (value: DialogMode) => void;
 };
 
+const DIRECTION_OPTIONS = [
+  {
+    value: 'income',
+    labelKey: 'transactions.directionIncome',
+    icon: ArrowDownLeft,
+    activeClass: 'data-[state=on]:text-theme-green',
+  },
+  {
+    value: 'expense',
+    labelKey: 'transactions.directionExpense',
+    icon: ArrowUpRight,
+    activeClass: 'data-[state=on]:text-theme-red',
+  },
+  {
+    value: 'transfer',
+    labelKey: 'transactions.directionTransfer',
+    icon: ArrowLeftRight,
+    activeClass: 'data-[state=on]:text-theme-cyan',
+  },
+] as const;
+
 export function DirectionToggle({ value, onChange }: DirectionToggleProps) {
   const { t } = useI18n();
 
@@ -25,30 +46,20 @@ export function DirectionToggle({ value, onChange }: DirectionToggleProps) {
         aria-label={t('transactions.directionLabel')}
         className="w-full rounded-xl border border-border bg-muted/40 p-1"
       >
-        <ToggleGroupItem
-          value="income"
-          aria-label={t('transactions.directionIncome')}
-          className="h-11 rounded-lg text-muted-foreground transition-all data-[state=on]:bg-background data-[state=on]:text-theme-green data-[state=on]:shadow-sm"
-        >
-          <ArrowDownLeft className="mr-2 h-4 w-4" />
-          {t('transactions.directionIncome')}
-        </ToggleGroupItem>
-        <ToggleGroupItem
-          value="expense"
-          aria-label={t('transactions.directionExpense')}
-          className="h-11 rounded-lg text-muted-foreground transition-all data-[state=on]:bg-background data-[state=on]:text-theme-red data-[state=on]:shadow-sm"
-        >
-          <ArrowUpRight className="mr-2 h-4 w-4" />
-          {t('transactions.directionExpense')}
-        </ToggleGroupItem>
-        <ToggleGroupItem
-          value="transfer"
-          aria-label={t('transactions.directionTransfer')}
-          className="h-11 rounded-lg text-muted-foreground transition-all data-[state=on]:bg-background data-[state=on]:text-theme-cyan data-[state=on]:shadow-sm"
-        >
-          <ArrowLeftRight className="mr-2 h-4 w-4" />
-          {t('transactions.directionTransfer')}
-        </ToggleGroupItem>
+        {DIRECTION_OPTIONS.map(({ value: optionValue, labelKey, icon: Icon, activeClass }) => {
+          const label = t(labelKey);
+          return (
+            <ToggleGroupItem
+              key={optionValue}
+              value={optionValue}
+              aria-label={label}
+              className={`h-11 gap-1 rounded-lg px-1.5 text-xs text-muted-foreground transition-all data-[state=on]:bg-background data-[state=on]:shadow-sm sm:gap-2 sm:px-2 sm:text-sm ${activeClass}`}
+            >
+              <Icon className="size-3.5 shrink-0 sm:size-4" />
+              <span className="truncate">{label}</span>
+            </ToggleGroupItem>
+          );
+        })}
       </ToggleGroup>
     </div>
   );
