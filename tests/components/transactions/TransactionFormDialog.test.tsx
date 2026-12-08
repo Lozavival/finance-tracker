@@ -180,4 +180,47 @@ describe('TransactionFormDialog Component', () => {
     const matches = screen.getAllByText(/cannot be earlier than .* opening date.*2026/i);
     expect(matches).toHaveLength(1);
   });
+
+  it('prevents selecting or typing a date before account opening date via DateField minDate and blocks submit', async () => {
+    const onSave = vi.fn();
+    renderWithProviders(
+      <TransactionFormDialog
+        open={true}
+        editing={null}
+        defaultDate={defaultDate}
+        defaultAccount="test-checking"
+        onOpenChange={vi.fn()}
+        onSave={onSave}
+      />,
+      { initialSettings },
+    );
+
+    const descInput = screen.getByLabelText(/description/i);
+    fireEvent.change(descInput, { target: { value: 'Invalid date test' } });
+
+    const valueInput = document.getElementById('transaction-value') as HTMLInputElement;
+    fireEvent.change(valueInput, { target: { value: '45.00' } });
+
+    const dateInput = screen.getByRole('textbox', { name: /choose date/i }) as HTMLInputElement;
+    fireEvent.focus(dateInput);
+    fireEvent.change(dateInput, { target: { value: '12/25/2025' } }); // TEST_CHECKING_ACCOUNT opens 2026-01-01
+
+    expect(screen.getByRole('alert')).toHaveTextContent(/outside the allowed range/i);
+    expect(dateInput).toHaveAttribute('aria-invalid', 'true');
+
+    const submitBtn = screen.getByRole('button', { name: /^add transaction$/i });
+    fireEvent.submit(submitBtn.closest('form')!);
+    expect(onSave).not.toHaveBeenCalled();
+
+    // Incomplete input submitted directly via Enter must also block save and surface inline error
+    fireEvent.change(dateInput, { target: { value: '03/1' } });
+    fireEvent.submit(submitBtn.closest('form')!);
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.getAllByText(/MM\/DD\/YYYY/)).toHaveLength(1);
+
+    // Blurring after incomplete submit hands off to DateField's role="alert" without duplicating the error
+    fireEvent.blur(dateInput);
+    expect(screen.getAllByText(/MM\/DD\/YYYY/)).toHaveLength(1);
+    expect(screen.getByRole('alert')).toHaveTextContent(/MM\/DD\/YYYY/);
+  });
 });

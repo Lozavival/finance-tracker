@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { FilterChip } from './FilterChip';
 import { FilterPanel } from './FilterPanel';
-import { DateField } from '@/components/shared/DateField';
+import { DateField, type DateFieldValidationState } from '@/components/shared/DateField';
 import { Button } from '@/components/primitives/button';
 import { PERIOD_PRESETS, PeriodFilter as PeriodFilterType, formatPeriodLabel } from '@/data/transactions';
 import { useI18n } from '@/i18n';
@@ -15,6 +15,16 @@ export function PeriodFilter({ value, onChange }: PeriodFilterProps) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<PeriodFilterType>(value);
+  const [fromState, setFromState] = useState<DateFieldValidationState>({
+    isValid: value.kind === 'custom' && Boolean(value.from),
+    status: value.kind === 'custom' && value.from ? 'valid' : 'empty',
+    error: null,
+  });
+  const [toState, setToState] = useState<DateFieldValidationState>({
+    isValid: value.kind === 'custom' && Boolean(value.to),
+    status: value.kind === 'custom' && value.to ? 'valid' : 'empty',
+    error: null,
+  });
 
   const handleOpenChange = (nextOpen: boolean) => {
     setOpen(nextOpen);
@@ -34,7 +44,8 @@ export function PeriodFilter({ value, onChange }: PeriodFilterProps) {
   }
 
   const applyDisabled =
-    draft.kind === 'custom' && (!draft.from || !draft.to || draft.from.getTime() > draft.to.getTime());
+    draft.kind === 'custom' &&
+    (!draft.from || !draft.to || !fromState.isValid || !toState.isValid || draft.from.getTime() > draft.to.getTime());
 
   return (
     <FilterPanel
@@ -107,6 +118,7 @@ export function PeriodFilter({ value, onChange }: PeriodFilterProps) {
                 to: prev.kind === 'custom' ? prev.to : date,
               }))
             }
+            onValidationChange={setFromState}
             disabledDays={d => {
               if (draft.kind !== 'custom' || !draft.to) return false;
               return d.getTime() > draft.to.getTime();
@@ -122,6 +134,7 @@ export function PeriodFilter({ value, onChange }: PeriodFilterProps) {
                 to: date,
               }))
             }
+            onValidationChange={setToState}
             disabledDays={d => {
               if (draft.kind !== 'custom' || !draft.from) return false;
               return d.getTime() < draft.from.getTime();

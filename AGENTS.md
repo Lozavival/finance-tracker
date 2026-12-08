@@ -123,6 +123,7 @@ src/
     │   ├── analytics.ts          # Financial KPI calculations and spending analysis
     │   ├── cardStatements.ts     # Billing cycle calculation & statement closing engine
     │   ├── currency.ts           # Multi-currency conversions, rates & cent/dollar utilities
+    │   ├── dateInput.ts          # Locale-aware date masking, ISO paste normalization & live validation
     │   ├── dates.ts              # Date clamping and calendar formatting utilities
     │   ├── defaults/             # Minimal production defaults (defaultSettings, defaultTypes, defaultGoals)
     │   ├── fixtures/             # Demo / mock fixtures (mockAccounts, mockRules, mockTransactions, devSettings)

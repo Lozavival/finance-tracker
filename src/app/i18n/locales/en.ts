@@ -966,6 +966,24 @@ export const en = {
       logsDownloaded: 'Diagnostic log file downloaded',
     },
   },
+  datePicker: {
+    formatPattern: 'MM/DD/YYYY',
+    openCalendar: 'Open calendar',
+    closeCalendar: 'Close calendar',
+    selectedDate: 'Selected date',
+    noDateSelected: 'No date selected',
+    selectMonth: 'Select month',
+    selectYear: 'Select year',
+    previousYears: 'Previous years',
+    nextYears: 'Next years',
+    jumpToToday: 'Today',
+    done: 'Done',
+    invalidMonth: 'Enter a valid month (01–12).',
+    invalidDay: 'Enter a valid day for this month.',
+    invalidDate: 'Enter a valid calendar date.',
+    invalidFormat: 'Enter full date ({format}).',
+    dateUnavailable: 'This date is outside the allowed range.',
+  },
 };
 
 export type Translations = typeof en;

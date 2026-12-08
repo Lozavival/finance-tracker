@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { FilterChip } from './FilterChip';
 import { FilterPanel } from './FilterPanel';
-import { DateField } from '@/components/shared/DateField';
+import { DateField, type DateFieldValidationState } from '@/components/shared/DateField';
 import { Button } from '@/components/primitives/button';
 import { type UpcomingPeriodType } from '@/data/dates';
 import { useI18n } from '@/i18n';
@@ -24,6 +24,11 @@ export function UpcomingPeriodFilter({
   const { t, formatDate } = useI18n();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<UpcomingPeriodType>(value);
+  const [untilState, setUntilState] = useState<DateFieldValidationState>({
+    isValid: value.kind === 'custom' && Boolean(value.until),
+    status: value.kind === 'custom' && value.until ? 'valid' : 'empty',
+    error: null,
+  });
 
   const handleOpenChange = (nextOpen: boolean) => {
     setOpen(nextOpen);
@@ -48,7 +53,7 @@ export function UpcomingPeriodFilter({
       : t('transactions.upcomingCustomDate');
   }
 
-  const applyDisabled = draft.kind === 'custom' && !draft.until;
+  const applyDisabled = draft.kind === 'custom' && (!draft.until || !untilState.isValid);
 
   return (
     <FilterPanel
@@ -117,6 +122,7 @@ export function UpcomingPeriodFilter({
                 until: date,
               })
             }
+            onValidationChange={setUntilState}
           />
         </div>
       </div>

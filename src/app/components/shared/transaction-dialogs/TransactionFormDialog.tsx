@@ -23,7 +23,7 @@ import { Input } from '@/components/primitives/input';
 import { Label } from '@/components/primitives/label';
 import { DirectionToggle, DialogMode } from './DirectionToggle';
 import { OptionSelect } from '@/components/shared/OptionSelect';
-import { DateField } from '@/components/shared/DateField';
+import { DateField, type DateFieldValidationState } from '@/components/shared/DateField';
 import { InstallmentsField } from './InstallmentsField';
 import { RecurringField } from './RecurringField';
 import { type TransactionDraft, type EditingTarget } from '@/data/transactions';
@@ -95,6 +95,11 @@ export function TransactionFormDialog({
   const [toValue, setToValue] = useState<string>('');
 
   const [errors, setErrors] = useState<FormErrors>({});
+  const [dateInputState, setDateInputState] = useState<DateFieldValidationState>({
+    isValid: Boolean(defaultDate),
+    status: defaultDate ? 'valid' : 'empty',
+    error: null,
+  });
 
   const selectedAccount = useMemo(() => findAccount(accountId), [findAccount, accountId]);
 
@@ -346,6 +351,18 @@ export function TransactionFormDialog({
   const isUncheckingRecurrence = editing?.kind === 'recurring' && !isRecurring;
   const isEditingInstallments = editing?.kind === 'installments';
 
+  const minTransactionDate = useMemo(() => {
+    if (mode === 'transfer') {
+      const fromOpening = findAccount(fromAccountId)?.openingDate;
+      const toOpening = findAccount(toAccountId)?.openingDate;
+      if (fromOpening && toOpening) {
+        return fromOpening.getTime() >= toOpening.getTime() ? fromOpening : toOpening;
+      }
+      return fromOpening ?? toOpening;
+    }
+    return selectedAccount?.openingDate;
+  }, [mode, findAccount, fromAccountId, toAccountId, selectedAccount]);
+
   const beforeOpeningAccount = useMemo(() => {
     if (!date) return null;
     if (mode === 'transfer') {
@@ -381,7 +398,15 @@ export function TransactionFormDialog({
       nextErrors.value = t('transactions.errors.valueTooSmall');
     }
     if (!date) {
+      if (!dateInputState.error) {
+        nextErrors.date = t('transactions.errors.chooseDate');
+      }
+    } else if (dateInputState.error) {
+      // DateField already displays the active inline error alert (e.g., invalid day/month or dateUnavailable)
+    } else if (dateInputState.status === 'empty') {
       nextErrors.date = t('transactions.errors.chooseDate');
+    } else if (dateInputState.status === 'incomplete') {
+      nextErrors.date = t('datePicker.invalidFormat', { format: t('datePicker.formatPattern') });
     } else if (beforeOpeningAccount) {
       nextErrors.date = t('transactions.errors.beforeOpeningDate', {
         account: beforeOpeningAccount.name,
@@ -406,11 +431,14 @@ export function TransactionFormDialog({
       }
     }
 
+    const hasDateBlockingError = !date || !dateInputState.isValid;
+
     setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0 || !date) {
+    if (Object.keys(nextErrors).length > 0 || hasDateBlockingError) {
       formLogger.warn('TransactionForm submission rejected by validation', {
         errors: nextErrors,
         hasDate: Boolean(date),
+        dateInputState,
         mode,
         value,
       });
@@ -574,7 +602,7 @@ export function TransactionFormDialog({
                 {!isTransfer ? (
                   <>
                     <div className="space-y-2">
-                      <Label className="text-foreground">
+                      <Label htmlFor="transaction-date" className="text-foreground">
                         {isRecurring
                           ? t('transactions.startDate')
                           : effectiveInstallments > 1
@@ -582,9 +610,20 @@ export function TransactionFormDialog({
                             : t('common.date')}
                       </Label>
                       <DateField
+                        id="transaction-date"
                         placeholder={t('transactions.chooseDate')}
                         value={date}
-                        onChange={d => setDate(d)}
+                        onChange={d => {
+                          setDate(d);
+                          setErrors(prev => (prev.date ? { ...prev, date: undefined } : prev));
+                        }}
+                        onValidationChange={state => {
+                          setDateInputState(state);
+                          if (state.isValid || state.error) {
+                            setErrors(prev => (prev.date ? { ...prev, date: undefined } : prev));
+                          }
+                        }}
+                        minDate={minTransactionDate}
                         hasError={Boolean(errors.date)}
                         className="h-11"
                       />
@@ -760,11 +799,24 @@ export function TransactionFormDialog({
                     </div>
 
                     <div className="space-y-2">
-                      <Label className="text-foreground">{t('common.date')}</Label>
+                      <Label htmlFor="transaction-date" className="text-foreground">
+                        {t('common.date')}
+                      </Label>
                       <DateField
+                        id="transaction-date"
                         placeholder={t('transactions.chooseDate')}
                         value={date}
-                        onChange={d => setDate(d)}
+                        onChange={d => {
+                          setDate(d);
+                          setErrors(prev => (prev.date ? { ...prev, date: undefined } : prev));
+                        }}
+                        onValidationChange={state => {
+                          setDateInputState(state);
+                          if (state.isValid || state.error) {
+                            setErrors(prev => (prev.date ? { ...prev, date: undefined } : prev));
+                          }
+                        }}
+                        minDate={minTransactionDate}
                         hasError={Boolean(errors.date)}
                         className="h-11"
                       />
@@ -839,7 +891,7 @@ export function TransactionFormDialog({
               {isUncheckingRecurrence && (
                 <InlineAlert variant="warning">{t('transactions.disableRecurrenceWarning')}</InlineAlert>
               )}
-              {beforeOpeningAccount && !errors.date && (
+              {beforeOpeningAccount && !dateInputState.error && !errors.date && (
                 <InlineAlert variant="warning">
                   {t('transactions.errors.beforeOpeningDate', {
                     account: beforeOpeningAccount.name,

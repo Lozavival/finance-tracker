@@ -13,7 +13,7 @@ import { Label } from '@/components/primitives/label';
 import { Switch } from '@/components/primitives/switch';
 import { Toggle } from '@/components/primitives/toggle';
 import { ToggleGroup, ToggleGroupItem } from '@/components/primitives/toggle-group';
-import { DateField } from '@/components/shared/DateField';
+import { DateField, type DateFieldValidationState } from '@/components/shared/DateField';
 import { ColorPicker } from '@/components/shared/ColorPicker';
 import { CreditCardFields, type CreditCardFormValues } from './CreditCardFields';
 import { AccountPaymentMethodsSelector } from './AccountPaymentMethodsSelector';
@@ -78,6 +78,11 @@ export function AccountFormDialog({
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [openingDateState, setOpeningDateState] = useState<DateFieldValidationState>({
+    isValid: true,
+    status: 'valid',
+    error: null,
+  });
 
   // Check if card transactions exist for this account
   const cardTransactionsCount = useMemo(() => {
@@ -335,7 +340,15 @@ export function AccountFormDialog({
     }
 
     if (!openingDate) {
+      if (!openingDateState.error) {
+        nextErrors.openingDate = t('accounts.errors.selectOpeningDate');
+      }
+    } else if (openingDateState.error) {
+      // DateField displays its inline alert (e.g. invalidDay / invalidMonth)
+    } else if (openingDateState.status === 'empty') {
       nextErrors.openingDate = t('accounts.errors.selectOpeningDate');
+    } else if (openingDateState.status === 'incomplete') {
+      nextErrors.openingDate = t('datePicker.invalidFormat', { format: t('datePicker.formatPattern') });
     }
 
     if (hasCard) {
@@ -360,11 +373,14 @@ export function AccountFormDialog({
       nextErrors.paymentMethods = t('accounts.errors.selectMethod');
     }
 
+    const hasOpeningDateError = !openingDate || !openingDateState.isValid;
+
     setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0 || !openingDate) {
+    if (Object.keys(nextErrors).length > 0 || hasOpeningDateError) {
       accountFormLogger.warn('AccountForm submission rejected by validation', {
         errors: nextErrors,
         hasOpeningDate: Boolean(openingDate),
+        openingDateState,
         name: trimmedName,
       });
       return;
@@ -587,7 +603,27 @@ export function AccountFormDialog({
                   id="account-opening-date"
                   placeholder={t('accounts.dialog.selectOpeningDate')}
                   value={openingDate}
-                  onChange={d => setOpeningDate(d)}
+                  onChange={d => {
+                    setOpeningDate(d);
+                    setErrors(prev => {
+                      if (!prev.openingDate) return prev;
+                      const next = { ...prev };
+                      delete next.openingDate;
+                      return next;
+                    });
+                  }}
+                  onValidationChange={state => {
+                    setOpeningDateState(state);
+                    if (state.isValid || state.error) {
+                      setErrors(prev => {
+                        if (!prev.openingDate) return prev;
+                        const next = { ...prev };
+                        delete next.openingDate;
+                        return next;
+                      });
+                    }
+                  }}
+                  hasError={Boolean(errors.openingDate)}
                   className="h-11"
                 />
                 {errors.openingDate && <div className="text-xs text-theme-red">{errors.openingDate}</div>}
