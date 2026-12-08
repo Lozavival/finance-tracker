@@ -342,6 +342,8 @@ export const en = {
       selectCategory: 'Select a category.',
       selectMethod: 'Select a payment method.',
     },
+    futureDateNotice:
+      'This date ({date}) is in the future. If intentional, it will be saved as a scheduled transaction.',
   },
   dialogs: {
     transaction: {

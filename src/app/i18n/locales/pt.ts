@@ -346,6 +346,7 @@ export const pt: Translations = {
       selectCategory: 'Selecione uma categoria.',
       selectMethod: 'Selecione um método de pagamento.',
     },
+    futureDateNotice: 'Esta data ({date}) é futura. Se for intencional, será salva como um lançamento agendado.',
   },
   dialogs: {
     transaction: {

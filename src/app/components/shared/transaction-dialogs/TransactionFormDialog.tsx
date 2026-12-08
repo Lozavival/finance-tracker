@@ -35,7 +35,8 @@ import { CategoryChip } from '@/components/shared/CategoryChip';
 import { InlineAlert } from '@/components/shared/InlineAlert';
 import { getIcon } from '@/data/icons';
 import { TRANSFER_TYPE_ID, getAccountCurrencies } from '@/data/settings';
-import { formatFull } from '@/data/dates';
+import { formatFull, getToday } from '@/data/dates';
+import { normalizeCalendarDate } from '@/data/dateInput';
 import { convertAmount, centsToDollars, dollarsToCents, parseDecimalInput } from '@/data/currency';
 import { type SupportedCurrency } from '@/i18n/types';
 import { useI18n } from '@/i18n';
@@ -362,6 +363,8 @@ export function TransactionFormDialog({
     }
     return selectedAccount?.openingDate;
   }, [mode, findAccount, fromAccountId, toAccountId, selectedAccount]);
+
+  const isFutureDate = date ? normalizeCalendarDate(date).getTime() > getToday().getTime() : false;
 
   const beforeOpeningAccount = useMemo(() => {
     if (!date) return null;
@@ -896,6 +899,13 @@ export function TransactionFormDialog({
                   {t('transactions.errors.beforeOpeningDate', {
                     account: beforeOpeningAccount.name,
                     date: formatFull(beforeOpeningAccount.openingDate, locale),
+                  })}
+                </InlineAlert>
+              )}
+              {isFutureDate && dateInputState.isValid && !beforeOpeningAccount && !errors.date && date && (
+                <InlineAlert variant="info">
+                  {t('transactions.futureDateNotice', {
+                    date: formatFull(date, locale),
                   })}
                 </InlineAlert>
               )}

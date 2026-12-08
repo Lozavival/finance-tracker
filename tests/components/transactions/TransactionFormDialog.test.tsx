@@ -223,4 +223,36 @@ describe('TransactionFormDialog Component', () => {
     expect(screen.getAllByText(/MM\/DD\/YYYY/)).toHaveLength(1);
     expect(screen.getByRole('alert')).toHaveTextContent(/MM\/DD\/YYYY/);
   });
+
+  it('shows non-blocking info alert when a future date is selected and still allows submission', () => {
+    const onSave = vi.fn();
+    const futureDate = new Date();
+    futureDate.setDate(futureDate.getDate() + 10);
+
+    renderWithProviders(
+      <TransactionFormDialog
+        open={true}
+        editing={null}
+        defaultDate={futureDate}
+        defaultAccount="test-checking"
+        onOpenChange={vi.fn()}
+        onSave={onSave}
+      />,
+      { initialSettings },
+    );
+
+    expect(screen.getByText(/is in the future/i)).toBeInTheDocument();
+
+    const descInput = screen.getByLabelText(/description/i);
+    fireEvent.change(descInput, { target: { value: 'Scheduled Transfer' } });
+
+    const valueInput = document.getElementById('transaction-value') as HTMLInputElement;
+    fireEvent.change(valueInput, { target: { value: '250.00' } });
+
+    const submitBtn = screen.getByRole('button', { name: /^add transaction$/i });
+    fireEvent.submit(submitBtn.closest('form')!);
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave.mock.calls[0][0].transaction.description).toBe('Scheduled Transfer');
+  });
 });
