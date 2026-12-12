@@ -19,7 +19,7 @@ Generates high-quality, standardized PR titles and descriptions directly from gi
    - Provide **Recommended** (balanced), **Concise**, and **Detailed** alternatives in code blocks for easy copying.
 
 3. **Formulate PR Description**:
-   - Output the entire PR description inside a single fenced markdown code block (````markdown ... ````) for one-click copy-pasting.
+   - Output the entire PR description inside a single fenced markdown code block (````markdown ... ````) for one-click copy-pasting. When invoked from `feature-implementation` (or directly via `gh pr create --body-file`), write the raw markdown description without the outer fenced code block instead.
    - **Do NOT** include a "Commits Included" section (GitHub already displays the full commit list natively).
    - **Do NOT** include commit tags (e.g., `feat(layout)`, `docs(skills)`) in section headers or subheadings; keep headers clean and descriptive.
    - Follow the template below.
