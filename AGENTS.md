@@ -47,12 +47,6 @@ Always update the application version in `package.json` according to strict **Se
 ### PR Code Review (`pr-code-review` Skill)
 - **Activate for comprehensive or pre-merge reviews**: When reviewing a branch, pull request, or full-stack diff, consult and follow the [pr-code-review](.agents/skills/pr-code-review/SKILL.md) skill to audit correctness, edge cases, state/concurrency, security, performance, database migrations, frontend/UX/a11y, tests, documentation sync, and release hygiene.
 
-### UI Review (`ui-code-review` Skill)
-- **Always activate when editing UI**: When designing, implementing, or reviewing UI components, styles, or dialogs, consult and follow the [ui-code-review](.agents/skills/ui-code-review/SKILL.md) skill to audit semantic tokens, theme colors, and component boundaries.
-
-### Server & Model Review (`server-code-review` Skill)
-- **Always activate when editing backend or domain logic**: When designing, implementing, or reviewing database schemas, migrations, API endpoints, repository methods, or domain calculation engines (`src/server/`, `src/db/`, `src/app/data/`), consult and follow the [server-code-review](.agents/skills/server-code-review/SKILL.md) skill to audit schema integrity, transactions, Zod validations, integer cents invariants, and workspace isolation.
-
 ### Commit Messages (`commit-message-generator` Skill)
 - **Always activate the skill**: When preparing or creating git commits, consult and follow the [commit-message-generator](.agents/skills/commit-message-generator/SKILL.md) skill.
 - **Git Hooks Enforced via Husky**:
@@ -234,4 +228,4 @@ An agent must propose or apply updates to `AGENTS.md` whenever:
 - **Keep it Actionable & Concise**: Document strict invariants, operational checklists, and prescriptive dos/don'ts. Avoid narrative bloat or redundant explanations.
 - **Keep the File Trees Accurate**: Whenever files, directories, or modules represented in `README.md` (`Project Architecture`) are added, renamed, or removed, update `README.md`; update `Architecture & Code Structure` in `AGENTS.md` when top-level directories or architectural layers change.
 - **Preserve Ground Truth**: Rules in `AGENTS.md` take precedence during development. Never weaken architectural constraints (such as strict typing or zero hardcoded colors) without explicit user instruction.
-- **Synchronize with Specialized Skills**: When modifying workflows or verification steps, ensure complementary skills (such as `ui-code-review`, `server-code-review`, `commit-message-generator`, and `app-doc-generation`) remain aligned with `AGENTS.md`.
+- **Synchronize with Specialized Skills**: When modifying workflows or verification steps, ensure complementary skills (such as `pr-code-review`, `commit-message-generator`, and `app-doc-generation`) remain aligned with `AGENTS.md`.
