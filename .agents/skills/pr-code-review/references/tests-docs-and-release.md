@@ -28,7 +28,7 @@ Audit every PR against the repository's **Code + Tests + Docs** Definition of Do
 
 ---
 
-## 2. Living Documentation Synchronization (`docs/` & `AGENTS.md`)
+## 2. Living Documentation Synchronization (`docs/`, `README.md` & `AGENTS.md`)
 
 Check whether the code changes alter behavior, contracts, schema, or test inventory. If yes, verify the corresponding docs were updated in the **same PR** (following `.agents/skills/app-doc-generation/SKILL.md` rules):
 
@@ -38,7 +38,7 @@ Check whether the code changes alter behavior, contracts, schema, or test invent
 - **`docs/interfaces.md`**: Environment variables, database files, HTTP endpoints/query params, Electron IPC channels, or `localStorage`/`sessionStorage` keys added or modified.
 - **`docs/data-model.md`**: `src/db/schema.ts` or `src/db/client.ts` (`SCHEMA_DDL`, indexes, FKs, triggers) changed.
 - **`docs/testing.md`**: Test files added, renamed, removed, or test harness/CI configuration changed.
-- **`AGENTS.md`**: New directories/modules added or removed (`Architecture & Code Structure` tree), or new architectural invariants/gotchas established.
+- **`README.md` & `AGENTS.md`**: Files, directories, or modules added, renamed, or removed from `Project Architecture` in `README.md`; top-level directories/layers or architectural invariants changed in `AGENTS.md`.
 
 ---
 

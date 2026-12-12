@@ -64,7 +64,7 @@ Diff hunks alone hide bugs. For every non-trivial change:
   - `src/app/data/repository/types.ts` <-> `SqliteRepository` <-> `inMemoryRepository` <-> `httpRepository` <-> `serialization.ts`
   - `src/server/rpcSchemas.ts` <-> `src/server/apiPlugin.ts` <-> client callers
   - `src/app/i18n/locales/en.ts` <-> `src/app/i18n/locales/pt.ts`
-  - Code behavior <-> `docs/spec.md`, `docs/flows.md`, `docs/interfaces.md`, `docs/data-model.md`, `docs/testing.md`, and `AGENTS.md`
+  - Code behavior <-> `docs/spec.md`, `docs/flows.md`, `docs/interfaces.md`, `docs/data-model.md`, `docs/testing.md`, `README.md`, and `AGENTS.md`
 
 ### 4. Run Automated Diff Audits & Verification Commands
 
@@ -145,7 +145,7 @@ Present your review using this structure:
 
 ### Tests, Docs & Release Checklist
 - **Tests**: <Covered / missing regression or feature tests>
-- **Docs (`docs/` & `AGENTS.md`)**: <In sync / needs update in specific files>
+- **Docs (`docs/`, `README.md` & `AGENTS.md`)**: <In sync / needs update in specific files>
 - **Release & Commits**: <Commitlint / SemVer `package.json` status if relevant>
 
 ### Positive Notes

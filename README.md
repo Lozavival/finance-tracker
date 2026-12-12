@@ -139,6 +139,10 @@ Comprehensive project documentation is maintained under the [`docs/`](docs/) dir
 
 ```
 .
+├── electron/                       # Desktop application shell (Electron)
+│   ├── main.ts                     # Desktop window, app lifecycle & IPC handlers
+│   ├── preload.ts                  # Context-isolated preload bridge for renderer
+│   └── server.ts                   # Embedded loopback HTTP server
 ├── src/
 │   ├── main.tsx                    # Application entry point
 │   ├── vite-env.d.ts               # Vite environment types
@@ -154,46 +158,63 @@ Comprehensive project documentation is maintained under the [`docs/`](docs/) dir
 │   │   └── seedDatabase.ts         # Initial database population engine
 │   ├── server/                     # Server plugins & repository adapters
 │   │   ├── apiPlugin.ts            # Vite dev server middleware API routes (/api/finance/*)
+│   │   ├── logger.ts               # Server-side structured logger & request tracing
+│   │   ├── rpcSchemas.ts           # Zod input validation schemas for RPC actions
 │   │   └── sqliteRepository.ts     # SQLite-backed implementation of FinanceRepository
 │   └── app/
 │       ├── App.tsx                 # Root application layout & page router
-│       ├── layout/                 # Shell layout (TopNavigation, Sidebar)
+│       ├── layout/                 # Shell layout (TopNavigation, GlobalSearch, NotificationCenter, Sidebar, MobileNavDrawer, etc.)
 │       ├── features/               # Domain feature modules
-│       │   ├── dashboard/          # DashboardPage, KPIs, AnalyticsVisualizer, SpendingBreakdownCard
-│       │   ├── accounts/           # AccountsPage, AccountDetailPage, statement views, projections
+│       │   ├── dashboard/          # DashboardPage, KPIs, AnalyticsVisualizer, SpendingBreakdownCard, SmartInsightsContent
+│       │   ├── accounts/           # AccountsPage, AccountDetailPage, AccountForecastStrip, BalanceProjectionChart, statements
 │       │   ├── transactions/       # TransactionsPage, filter panels, RecurringRulesDialog
 │       │   ├── goals/              # BudgetOverview, GoalCategoryAllocationSliders, GoalsConfigPanel
-│       │   └── settings/           # Workspace preferences, payment methods, transaction types
+│       │   └── settings/           # Workspace preferences, AppUpdatesCard, NotificationsPanel, payment methods, transaction types
 │       ├── components/
 │       │   ├── primitives/         # Primitive UI components (Radix UI / shadcn/ui)
-│       │   └── shared/             # Reusable widgets (CategoryChip, DateField, transaction-dialogs/)
+│       │   └── shared/             # Reusable widgets (CategoryChip, DateField, TransactionsMonthTable, InlineAlert, filters/, transaction-dialogs/)
+│       ├── lib/                    # Shared client utilities
+│       │   ├── logger.ts           # Hierarchical client logger & breadcrumb buffer
+│       │   ├── useMediaQuery.ts    # Reactive media query and breakpoint hooks
+│       │   └── utils.ts            # Global utility functions (cn class merging)
 │       ├── data/                   # Core business logic engines
 │       │   ├── analytics.ts        # KPI calculations, revenue series, and spending breakdown
 │       │   ├── cardStatements.ts   # Credit card billing cycle & statement calculation engine
 │       │   ├── currency.ts         # Currency conversion, exchange rates & cent/dollar utilities
+│       │   ├── dateInput.ts        # Locale-aware date masking & live validation
 │       │   ├── dates.ts            # Date clamping and calendar formatting utilities
-│       │   ├── defaults/           # Minimal production defaults (defaultSettings, defaultGoals)
-│       │   ├── fixtures/           # Mock demo data (mockAccounts, mockRules, mockTransactions)
+│       │   ├── defaults/           # Minimal production defaults (defaultSettings, defaultTypes, defaultGoals)
+│       │   ├── fixtures/           # Mock demo data (mockAccounts, mockRules, mockTransactions, devSettings)
 │       │   ├── goals.ts            # Budget goals, target rules, and progress calculations
 │       │   ├── icons.ts            # Lucide icon mapping registry
 │       │   ├── installments.ts     # Cent-exact multi-month installment division logic
 │       │   ├── ledger.ts           # Cash movements and daily forecast engine
+│       │   ├── notifications.ts    # Financial alerts & activity definitions
 │       │   ├── recurring.ts        # Recurring transaction projection engine
 │       │   ├── repository/         # FinanceRepository interface & HTTP/in-memory implementations
+│       │   ├── search.ts           # Full-history search normalization & FTS expressions
 │       │   ├── settings.ts         # Category and payment method configuration models
 │       │   ├── transactions.ts     # Transaction entities, types, and helper methods
 │       │   └── updates.ts          # SemVer 2.0.0 comparator & GitHub Releases update checker
 │       ├── i18n/                   # Bilingual internationalization (en-US, pt-BR)
 │       │   ├── I18nContext.tsx     # Locale and currency React context & formatters
-│       │   └── locales/            # Localization dictionary files (en.ts, pt.ts)
+│       │   ├── locales/            # Localization dictionary files (en.ts, pt.ts)
+│       │   └── types.ts            # Shared i18n and currency types
 │       └── state/                  # State management
 │           ├── AppUpdatesContext.tsx # Update checker state & release channel preferences
 │           ├── FinanceContext.tsx  # Central finance repository state & synchronization
+│           ├── NotificationsContext.tsx # Central notification, toast & activity log state
+│           ├── notificationStorage.ts # LocalStorage persistence for notifications & activity
 │           ├── SettingsContext.tsx # Workspace settings React context
-│           └── settingsReducer.ts  # Reducer for workspace configurations
-├── guidelines/                     # Engineering and design system guidelines
+│           ├── settingsReducer.ts  # Reducer for workspace configurations
+│           ├── useFinancialAlerts.ts # Automated financial alert detection hook
+│           ├── useTransactionActions.ts # Transaction mutation hooks
+│           └── useTransactionSearch.ts # Full-history debounced search hook
+├── docs/                           # Application specifications, flows, data model & test docs
+├── tests/                          # Unit, integration, component, and Playwright E2E suites
 ├── package.json                    # Dependencies and npm scripts
 ├── vite.config.ts                  # Vite build, server, and API plugin configuration
+├── vite.electron.config.ts         # Electron main/preload Vite build configuration
 └── tsconfig.json                   # TypeScript compiler configuration
 ```
 

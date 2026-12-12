@@ -81,74 +81,29 @@ Always update the application version in `package.json` according to strict **Se
 
 ## Architecture & Code Structure
 
-The application is structured into domain-driven modules inside `src/`:
+The application is structured into domain-driven layers (see [`README.md`](README.md#project-architecture) for the full file-by-file tree):
 
 ```
-electron/
-└── main.ts                       # Desktop window, loopback HTTP server & lifecycle management
+electron/                         # Desktop shell (window lifecycle, IPC preload, embedded loopback server)
 src/
-├── main.tsx                      # Application entry point
-├── styles/
-│   ├── index.css                 # Root styles entry (Tailwind, tw-animate, imports)
-│   ├── tokens.css                # Semantic theme tokens (:root & .dark)
-│   ├── palette.css               # Neon accents, badges, dots, and glow shadows
-│   ├── tailwind-theme.css        # @custom-variant & @theme inline variable mappings
-│   └── base.css                  # @layer base reset and default typography
-├── db/                           # SQLite database schema and persistence (Drizzle ORM)
-│   ├── schema.ts                 # Drizzle schema (accounts, transactions, rules, settings)
-│   ├── client.ts                 # better-sqlite3 database connection and migrations
-│   └── seedDatabase.ts           # Production / initial database population engine
-├── server/                       # Server plugins and repository adapters
-│   ├── apiPlugin.ts              # Vite dev server middleware API routes (/api/finance/*)
-│   ├── logger.ts                 # Server-side structured logger, performance timing, and request tracing
-│   ├── rpcSchemas.ts             # Zod input validation schemas for RPC actions
-│   └── sqliteRepository.ts       # SQLite implementation of FinanceRepository
+├── main.tsx                      # Web/renderer entry point
+├── styles/                       # Design tokens (:root & .dark), neon palette, Tailwind v4 theme & base CSS
+├── db/                           # Drizzle SQLite schema, connection/migrations, and database seeding
+├── server/                       # Vite/Electron API routes, Zod RPC schemas, SQLite repository & server logger
 └── app/
-    ├── App.tsx                   # Main layout and top-level view routing
-    ├── layout/                   # App shell components (TopNavigation, GlobalSearch, Sidebar, SidebarContext, MobileNavDrawer, KeyboardShortcutsDialog, QuitConfirmationDialog)
-    ├── features/                 # Domain feature modules
-    │   ├── dashboard/            # DashboardPage, KPIs, AnalyticsVisualizer, SpendingBreakdownCard, SmartInsightsContent
-    │   ├── accounts/             # Account lists, balance projections & statement views
-    │   ├── transactions/         # TransactionsPage, filters, SearchFilter, RecurringRulesDialog
-    │   ├── goals/                # BudgetOverview, category targets, and goals panels
-    │   └── settings/             # Workspace preferences, AppUpdatesCard, payment methods, transaction types, NotificationsPanel
+    ├── App.tsx                   # Root layout and top-level route definitions
+    ├── layout/                   # App shell (TopNavigation, Sidebar, MobileNavDrawer, GlobalSearch, NotificationCenter, Electron window/theme sync)
+    ├── features/                 # Domain feature pages & dialogs (dashboard, accounts, transactions, goals, settings)
     ├── components/
-    │   ├── primitives/           # Primitive UI components (Radix UI / shadcn/ui)
-    │   └── shared/               # Reusable domain components (ErrorBoundary, ErrorFallback, OfflineBanner, CategoryChip, HighlightedText, DateField, OptionSelect, ColorPicker, IconPicker, transaction-dialogs/)
-    ├── lib/
-    │   ├── logger.ts             # Hierarchical client logger, breadcrumb buffer & error tracing
-    │   ├── useMediaQuery.ts      # Reactive media query and breakpoint hooks (useBreakpoint, useMediaQuery)
-    │   └── utils.ts              # Global utility functions (cn class merging)
-    ├── data/
-    │   ├── analytics.ts          # Financial KPI calculations and spending analysis
-    │   ├── cardStatements.ts     # Billing cycle calculation & statement closing engine
-    │   ├── currency.ts           # Multi-currency conversions, rates & cent/dollar utilities
-    │   ├── dateInput.ts          # Locale-aware date masking, ISO paste normalization & live validation
-    │   ├── dates.ts              # Date clamping and calendar formatting utilities
-    │   ├── defaults/             # Minimal production defaults (defaultSettings, defaultTypes, defaultGoals)
-    │   ├── fixtures/             # Demo / mock fixtures (mockAccounts, mockRules, mockTransactions, devSettings)
-    │   ├── goals.ts              # Budget goals, target rules, and progress calculations
-    │   ├── icons.ts              # Lucide icon mapping registry
-    │   ├── installments.ts       # Cent-exact multi-month installment division logic
-    │   ├── ledger.ts             # Cash movement models and daily forecasting series
-    │   ├── notifications.ts      # Financial alerts, alert state pruning, and activity definitions
-    │   ├── recurring.ts          # Recurring rule projection and scheduling engine
-    │   ├── repository/           # FinanceRepository interface, HTTP & in-memory implementations
-    │   ├── search.ts             # Full-history search normalization, tokenization, FTS expressions & result grouping
-    │   ├── settings.ts           # Workspace setting interfaces and helper methods
-    │   ├── transactions.ts       # Transaction entities, types, and helper methods
-    │   └── updates.ts            # SemVer 2.0.0 comparator & GitHub Releases update checker engine
-    ├── i18n/                     # Localization context, bilingual strings (en, pt), formatters
-    └── state/
-        ├── AppUpdatesContext.tsx # Application update checker state, startup check & channel preferences
-        ├── FinanceContext.tsx    # Core finance entity cache & repository synchronization
-        ├── NotificationsContext.tsx # Central notification & toast dispatch (notify, activity log, sync error coalescing)
-        ├── notificationStorage.ts # LocalStorage serialization for notification preferences & activity
-        ├── SettingsContext.tsx   # Workspace settings React context
-        ├── settingsReducer.ts    # Reducer actions for category & preference updates
-        ├── useFinancialAlerts.ts # Unified heuristic signals, budget threshold, and offline alert hook
-        ├── useTransactionActions.ts # Transaction mutation hooks
-        └── useTransactionSearch.ts # Full-history debounced transaction search hook
+    │   ├── primitives/           # Radix UI / shadcn/ui primitive wrappers
+    │   └── shared/               # Cross-feature reusable widgets, filters, and transaction dialogs
+    ├── lib/                      # Client logger, responsive breakpoint hooks, and class utilities
+    ├── data/                     # Pure domain engines (analytics, statements, currency, dates, goals, installments, ledger, recurring, search, updates)
+    │   ├── defaults/             # Clean production defaults (decoupled from dev fixtures)
+    │   ├── fixtures/             # Demo/dev mock datasets
+    │   └── repository/           # FinanceRepository interface + HTTP & in-memory implementations
+    ├── i18n/                     # Bilingual localization context, formatters, and symmetric en/pt dictionaries
+    └── state/                    # React contexts & hooks (Finance, Settings, Notifications, AppUpdates, alerts, search, transaction actions)
 ```
 
 ---
@@ -253,13 +208,14 @@ Every code change—whether a new feature, enhancement, refactor, or bug fix—m
    - **New Features / Enhancements**: Write new unit, integration, component, or E2E tests covering the added behavior and its edge cases.
    - **Bug Fixes**: Always add a regression test that reproduces the bug and proves the fix, and update any existing tests affected by intentional behavioral changes.
    - Run the relevant test suites (`npm run test:unit`, `npm run test:integration`, `npm run test:components`, `npm run test:e2e`) to confirm 100% passing status.
-3. **Mandatory Living Documentation Synchronization (`docs/` & `README.md`)**:
+3. **Mandatory Living Documentation Synchronization (`docs/`, `README.md` & `AGENTS.md`)**:
    - **Never allow documentation to drift behind code.** Whenever a change affects system behavior, inspect and update the corresponding documentation artifacts in the same task (consulting the [app-doc-generation](.agents/skills/app-doc-generation/SKILL.md) skill):
      - **[`docs/spec.md`](docs/spec.md)**: Add, update, or remove business rules (`BR-###`) whenever validation rules, calculations, thresholds, limits, or domain invariants change.
      - **[`docs/flows.md`](docs/flows.md)**: Update step-by-step user flows (`Flow A`–`Flow W`) or `Exceptional & Edge Flows` whenever UI journeys, dialog behaviors, or state transitions change. Enforce a strict **plain sequence-of-actions tone**: describe what the user does and what the application visibly responds with in everyday product language, leaving all code symbols strictly in the `**Implementation:**` metadata line and technical/domain rules in `spec.md` or `interfaces.md`.
      - **[`docs/interfaces.md`](docs/interfaces.md)**: Update the external interfaces table whenever environment variables, database files, HTTP endpoints/query params, Electron IPC channels, or `localStorage` keys are added or modified.
      - **[`docs/data-model.md`](docs/data-model.md)**: Update the ER diagram, table definitions, or index specifications whenever `src/db/schema.ts` or `src/db/client.ts` (`SCHEMA_DDL`) changes.
      - **[`docs/testing.md`](docs/testing.md)**: Update the test suite inventory and traceability tables whenever test files are added, renamed, or removed, or when test harness configurations change.
+     - **[`README.md`](README.md) & [`AGENTS.md`](AGENTS.md)**: Update the `Project Architecture` file tree in `README.md` whenever files, directories, or modules represented in it are added, renamed, or removed; update `Architecture & Code Structure` in `AGENTS.md` when top-level directories or architectural layers change.
 
 ---
 
@@ -276,6 +232,6 @@ An agent must propose or apply updates to `AGENTS.md` whenever:
 
 ### 2. Maintenance Rules
 - **Keep it Actionable & Concise**: Document strict invariants, operational checklists, and prescriptive dos/don'ts. Avoid narrative bloat or redundant explanations.
-- **Keep the File Tree Accurate**: Whenever new directories or architectural components are introduced (or removed), immediately update the `Architecture & Code Structure` tree in this document.
+- **Keep the File Trees Accurate**: Whenever files, directories, or modules represented in `README.md` (`Project Architecture`) are added, renamed, or removed, update `README.md`; update `Architecture & Code Structure` in `AGENTS.md` when top-level directories or architectural layers change.
 - **Preserve Ground Truth**: Rules in `AGENTS.md` take precedence during development. Never weaken architectural constraints (such as strict typing or zero hardcoded colors) without explicit user instruction.
 - **Synchronize with Specialized Skills**: When modifying workflows or verification steps, ensure complementary skills (such as `ui-code-review`, `server-code-review`, `commit-message-generator`, and `app-doc-generation`) remain aligned with `AGENTS.md`.
