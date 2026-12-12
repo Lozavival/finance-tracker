@@ -78,24 +78,25 @@ export function TransactionsMonthTable({
         <TableBody>
           {groups.map(group => (
             <React.Fragment key={group.key}>
-              <TableRow className="bg-foreground/5 hover:bg-foreground/5">
+              <TableRow className="bg-foreground/15 hover:bg-foreground/15 border-y border-border">
                 <TableCell
                   colSpan={showAccount ? 7 : 6}
-                  className="text-xs uppercase tracking-wider text-muted-foreground font-medium"
+                  className="text-xs uppercase tracking-wider text-foreground/80 font-semibold"
                 >
                   {group.label}
                 </TableCell>
               </TableRow>
-              {group.transactions.map(transaction => {
+              {group.transactions.map((transaction, index) => {
                 const isFuture = transaction.date.getTime() > today.getTime();
                 const typeConfig = findType(transaction.typeId);
                 const accountConfig = findAccount(transaction.accountId);
                 const methodConfig = findMethod(transaction.paymentMethodId);
+                const rowBgClass = index % 2 === 0 ? 'bg-background/80' : 'bg-muted/40';
 
                 return (
                   <TableRow
                     key={transaction.id}
-                    className={`border-border/50 hover:bg-theme-cyan/10 transition-colors group ${
+                    className={`border-border/50 ${rowBgClass} hover:bg-theme-cyan/10 transition-colors group ${
                       isFuture ? 'opacity-60' : ''
                     }`}
                     title={isFuture ? t('transactions.scheduled') : undefined}
