@@ -3,6 +3,7 @@ import { type CardStatement } from '@/data/cardStatements';
 import { type AccountLedger, getAccountForecast } from '@/data/ledger';
 import { UpcomingList } from './UpcomingList';
 import { CardBillSummary } from './CardBillSummary';
+import { AccountForecastStrip } from './AccountForecastStrip';
 import { Card } from '@/components/primitives/card';
 import { Button } from '@/components/primitives/button';
 import { Badge } from '@/components/primitives/badge';
@@ -463,136 +464,42 @@ export function AccountsPage({
       )}
 
       {/* Totals Strip */}
-      <div className="grid grid-cols-1 @sm/main:grid-cols-2 @4xl/main:grid-cols-4 gap-4">
-        <Card className="p-4 bg-foreground/5 border-border min-w-0">
-          <div className="text-sm text-muted-foreground mb-1">{t('accounts.totalBalance')}</div>
-          {hasRate && convertedTotals ? (
-            <div className="min-w-0">
-              <div
-                className="text-2xl text-foreground font-semibold tabular-nums truncate"
-                title={formatCents(convertedTotals.balance, currency)}
-              >
-                {formatCents(convertedTotals.balance, currency)}
-              </div>
-              <div className="text-xs text-muted-foreground mt-1 tabular-nums truncate">
-                {formatCents(totalsByCurrency.BRL.balance, 'BRL')} · {formatCents(totalsByCurrency.USD.balance, 'USD')}
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-0.5 min-w-0">
-              <div
-                className="text-xl text-foreground font-semibold tabular-nums truncate"
-                title={formatCents(totalsByCurrency.BRL.balance, 'BRL')}
-              >
-                {formatCents(totalsByCurrency.BRL.balance, 'BRL')}
-              </div>
-              <div
-                className="text-xl text-foreground font-semibold tabular-nums truncate"
-                title={formatCents(totalsByCurrency.USD.balance, 'USD')}
-              >
-                {formatCents(totalsByCurrency.USD.balance, 'USD')}
-              </div>
-            </div>
-          )}
-        </Card>
-
-        <Card className="p-4 bg-foreground/5 border-border min-w-0">
-          <div className="text-sm text-muted-foreground mb-1">{t('accounts.upcomingIn')}</div>
-          {hasRate && convertedTotals ? (
-            <div className="min-w-0">
-              <div
-                className="text-2xl text-theme-green font-semibold tabular-nums truncate"
-                title={`+${formatCents(convertedTotals.in, currency)}`}
-              >
-                +{formatCents(convertedTotals.in, currency)}
-              </div>
-              <div className="text-xs text-muted-foreground mt-1 tabular-nums truncate">
-                +{formatCents(totalsByCurrency.BRL.in, 'BRL')} · +{formatCents(totalsByCurrency.USD.in, 'USD')}
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-0.5 min-w-0">
-              <div
-                className="text-xl text-theme-green font-semibold tabular-nums truncate"
-                title={`+${formatCents(totalsByCurrency.BRL.in, 'BRL')}`}
-              >
-                +{formatCents(totalsByCurrency.BRL.in, 'BRL')}
-              </div>
-              <div
-                className="text-xl text-theme-green font-semibold tabular-nums truncate"
-                title={`+${formatCents(totalsByCurrency.USD.in, 'USD')}`}
-              >
-                +{formatCents(totalsByCurrency.USD.in, 'USD')}
-              </div>
-            </div>
-          )}
-        </Card>
-
-        <Card className="p-4 bg-foreground/5 border-border min-w-0">
-          <div className="text-sm text-muted-foreground mb-1">{t('accounts.upcomingOut')}</div>
-          {hasRate && convertedTotals ? (
-            <div className="min-w-0">
-              <div
-                className="text-2xl text-theme-red font-semibold tabular-nums truncate"
-                title={formatCents(convertedTotals.out, currency)}
-              >
-                {formatCents(convertedTotals.out, currency)}
-              </div>
-              <div className="text-xs text-muted-foreground mt-1 tabular-nums truncate">
-                {formatCents(totalsByCurrency.BRL.out, 'BRL')} · {formatCents(totalsByCurrency.USD.out, 'USD')}
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-0.5 min-w-0">
-              <div
-                className="text-xl text-theme-red font-semibold tabular-nums truncate"
-                title={formatCents(totalsByCurrency.BRL.out, 'BRL')}
-              >
-                {formatCents(totalsByCurrency.BRL.out, 'BRL')}
-              </div>
-              <div
-                className="text-xl text-theme-red font-semibold tabular-nums truncate"
-                title={formatCents(totalsByCurrency.USD.out, 'USD')}
-              >
-                {formatCents(totalsByCurrency.USD.out, 'USD')}
-              </div>
-            </div>
-          )}
-        </Card>
-
-        <Card className="p-4 bg-theme-cyan/10 border-theme-cyan/30 min-w-0">
-          <div className="text-sm text-theme-cyan mb-1">{t('accounts.projected')}</div>
-          {hasRate && convertedTotals ? (
-            <div className="min-w-0">
-              <div
-                className="text-2xl text-theme-cyan font-semibold tabular-nums truncate"
-                title={formatCents(convertedTotals.projected, currency)}
-              >
-                {formatCents(convertedTotals.projected, currency)}
-              </div>
-              <div className="text-xs text-muted-foreground mt-1 tabular-nums truncate">
-                {formatCents(totalsByCurrency.BRL.projected, 'BRL')} ·{' '}
-                {formatCents(totalsByCurrency.USD.projected, 'USD')}
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-0.5 min-w-0">
-              <div
-                className="text-xl text-theme-cyan font-semibold tabular-nums truncate"
-                title={formatCents(totalsByCurrency.BRL.projected, 'BRL')}
-              >
-                {formatCents(totalsByCurrency.BRL.projected, 'BRL')}
-              </div>
-              <div
-                className="text-xl text-theme-cyan font-semibold tabular-nums truncate"
-                title={formatCents(totalsByCurrency.USD.projected, 'USD')}
-              >
-                {formatCents(totalsByCurrency.USD.projected, 'USD')}
-              </div>
-            </div>
-          )}
-        </Card>
-      </div>
+      <AccountForecastStrip
+        balanceLabel={t('accounts.totalBalance')}
+        primary={
+          hasRate && convertedTotals
+            ? {
+                currency,
+                totals: {
+                  current: convertedTotals.balance,
+                  upcomingIn: convertedTotals.in,
+                  upcomingOut: convertedTotals.out,
+                  projected: convertedTotals.projected,
+                },
+              }
+            : undefined
+        }
+        breakdowns={[
+          {
+            currency: 'BRL',
+            totals: {
+              current: totalsByCurrency.BRL.balance,
+              upcomingIn: totalsByCurrency.BRL.in,
+              upcomingOut: totalsByCurrency.BRL.out,
+              projected: totalsByCurrency.BRL.projected,
+            },
+          },
+          {
+            currency: 'USD',
+            totals: {
+              current: totalsByCurrency.USD.balance,
+              upcomingIn: totalsByCurrency.USD.in,
+              upcomingOut: totalsByCurrency.USD.out,
+              projected: totalsByCurrency.USD.projected,
+            },
+          },
+        ]}
+      />
 
       {/* Currency Filter Tabs */}
       <div className="flex flex-wrap items-center gap-2">

@@ -7,6 +7,7 @@ import { UpcomingList } from './UpcomingList';
 import { CardStatementsPanel } from './CardStatementsPanel';
 import { CardLimitUsageCard } from './CardLimitUsageCard';
 import { BalanceProjectionChart } from './BalanceProjectionChart';
+import { AccountForecastStrip } from './AccountForecastStrip';
 import { Card } from '@/components/primitives/card';
 import { Button } from '@/components/primitives/button';
 import { Badge } from '@/components/primitives/badge';
@@ -67,7 +68,7 @@ export function AccountDetailPage({
   const accountId = propAccountId || routeAccountId || '';
 
   const { findAccount, dispatch, settings, getAllowedPaymentMethodIds } = useSettings();
-  const { t, formatCents } = useI18n();
+  const { t } = useI18n();
   const notify = useNotify();
   const details = findAccount(accountId);
 
@@ -360,32 +361,10 @@ export function AccountDetailPage({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 @sm/main:grid-cols-2 @4xl/main:grid-cols-4 gap-4">
-        <Card className="p-4 bg-foreground/5 border-border">
-          <div className="text-sm text-muted-foreground mb-1">{t('accounts.currentBalance')}</div>
-          <div className="text-2xl text-foreground tabular-nums truncate">
-            {formatCents(fullForecast.current, activePocket)}
-          </div>
-        </Card>
-        <Card className="p-4 bg-foreground/5 border-border">
-          <div className="text-sm text-muted-foreground mb-1">{t('accounts.upcomingIn')}</div>
-          <div className="text-2xl text-theme-green tabular-nums truncate">
-            +{formatCents(fullForecast.upcomingIn, activePocket)}
-          </div>
-        </Card>
-        <Card className="p-4 bg-foreground/5 border-border">
-          <div className="text-sm text-muted-foreground mb-1">{t('accounts.upcomingOut')}</div>
-          <div className="text-2xl text-theme-red tabular-nums truncate">
-            {formatCents(fullForecast.upcomingOut, activePocket)}
-          </div>
-        </Card>
-        <Card className="p-4 bg-theme-cyan/10 border-theme-cyan/30">
-          <div className="text-sm text-theme-cyan mb-1">{t('accounts.projected')}</div>
-          <div className="text-2xl text-theme-cyan tabular-nums truncate">
-            {formatCents(fullForecast.projected, activePocket)}
-          </div>
-        </Card>
-      </div>
+      <AccountForecastStrip
+        balanceLabel={t('accounts.currentBalance')}
+        primary={{ currency: activePocket, totals: fullForecast }}
+      />
 
       <div className="grid grid-cols-1 @4xl/main:grid-cols-3 gap-6">
         <Card className="p-4 sm:p-6 bg-foreground/5 border-border @4xl/main:col-span-2 min-w-0">
