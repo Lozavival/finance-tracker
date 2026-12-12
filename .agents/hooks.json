@@ -12,5 +12,49 @@
         ]
       }
     ]
+  },
+  "code-invariant-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./hooks/code-invariant-guard.sh",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "parity-check": {
+    "PostToolUse": [
+      {
+        "matcher": "write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./hooks/parity-check.sh",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "./hooks/parity-check.sh",
+        "timeout": 5
+      }
+    ]
+  },
+  "session-context": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "./hooks/session-context.sh",
+        "timeout": 5
+      }
+    ]
   }
 }

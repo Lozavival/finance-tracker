@@ -57,7 +57,10 @@ src/
 | **Backend & Domain** (Rule) | Auto-loaded (`glob`) when editing `data/`, `lib/`, `db/`, `server/`, `electron/` | [backend-and-domain.md](.agents/rules/backend-and-domain.md) |
 | **Git Workflow** (Rule) | Auto-loaded (`model_decision`) for git commits, rebases, pushes, PRs | [git-workflow.md](.agents/rules/git-workflow.md) |
 | **Release & SemVer** (Rule) | Auto-loaded (`model_decision`) for `package.json` bumps and `develop -> main` releases | [release-versioning.md](.agents/rules/release-versioning.md) |
-| **Git Safety Guard** (Hook) | `PreToolUse` hard-blocking `--no-verify`, bare `--force`, and pushes to `main`/`develop` | [hooks.json](.agents/hooks.json) |
+| **Git Safety Guard** (Hook) | `PreToolUse` (`run_command`) blocking `--no-verify`, bare `--force`, pushes to `main`/`develop`, prod DB destruction, and `force_ask` on `reset --hard`/`clean -f`/`add -A` | [hooks.json](.agents/hooks.json) |
+| **Code Invariant Guard** (Hook) | `PreToolUse` (`write_file\|edit_file`) blocking hardcoded Tailwind colors, `--color-*-dot`/`raw`, direct `sonner` imports, and direct `transactions_fts` writes | [hooks.json](.agents/hooks.json) |
+| **Cross-File Parity Check** (Hook) | `PostToolUse` + `Stop` continuing if agent-edited `src/db/schema.ts` lacks a `src/db/client.ts` DDL update | [hooks.json](.agents/hooks.json) |
+| **Session Context** (Hook) | `SessionStart` injecting a 1-line git branch & dirty-tree snapshot | [hooks.json](.agents/hooks.json) |
 
 ---
 

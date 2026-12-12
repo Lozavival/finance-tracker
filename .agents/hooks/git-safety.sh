@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import json
+import os
 import re
 import subprocess
 import sys
@@ -12,6 +13,11 @@ def allow():
 
 def deny(reason: str):
     sys.stdout.write(json.dumps({"decision": "deny", "reason": reason}) + "\n")
+    sys.exit(0)
+
+
+def force_ask(reason: str):
+    sys.stdout.write(json.dumps({"decision": "force_ask", "reason": reason}) + "\n")
     sys.exit(0)
 
 
@@ -181,18 +187,52 @@ SUBCMD_VALUE_FLAGS = {
 
 ENV_ASSIGN_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 SHORT_CLUSTER_RE = re.compile(r"^-[A-Za-z]+$")
+UNQUOTED_REDIR_PROD_DB_RE = re.compile(r"(?:^|[^'\"])>>?\s*[^\s;|&]*finance-tracker\.prod\.db\b")
+PROD_DB_DESTRUCTIVE_BINS = {"rm", "unlink", "truncate", "shred", "mv", "sqlite3"}
 
 
-def check_git_tokens(tokens: list[str], cwd: str):
+def check_prod_db_segment(seg: str, tokens: list[str]):
+    if UNQUOTED_REDIR_PROD_DB_RE.search(seg):
+        deny(
+            "Blocked by git-safety-guard: shell redirection targeting "
+            "finance-tracker.prod.db is forbidden."
+        )
+
     idx = 0
     while idx < len(tokens) and ENV_ASSIGN_RE.match(tokens[idx]):
         idx += 1
     if idx >= len(tokens):
         return
 
+    bin_base = os.path.basename(tokens[idx])
+    rest = tokens[idx + 1 :]
+
+    if bin_base in PROD_DB_DESTRUCTIVE_BINS and any("finance-tracker.prod.db" in t for t in rest):
+        deny(
+            f'Blocked by git-safety-guard: "{bin_base}" targeting '
+            "finance-tracker.prod.db is forbidden."
+        )
+
+    if bin_base == "cp":
+        non_flags = [t for t in rest if not t.startswith("-")]
+        if len(non_flags) >= 2 and "finance-tracker.prod.db" in non_flags[-1]:
+            deny(
+                "Blocked by git-safety-guard: overwriting finance-tracker.prod.db "
+                'with "cp" is forbidden.'
+            )
+
+
+def check_git_tokens(tokens: list[str], cwd: str) -> str | None:
+    pending_ask = None
+    idx = 0
+    while idx < len(tokens) and ENV_ASSIGN_RE.match(tokens[idx]):
+        idx += 1
+    if idx >= len(tokens):
+        return None
+
     bin_name = tokens[idx]
     if bin_name != "git" and not bin_name.endswith("/git"):
-        return
+        return None
     idx += 1
 
     subcmd = None
@@ -214,9 +254,10 @@ def check_git_tokens(tokens: list[str], cwd: str):
         break
 
     if not subcmd:
-        return
+        return None
 
     positionals = []
+    flags = []
     after_double_dash = False
 
     while idx < len(tokens):
@@ -227,6 +268,7 @@ def check_git_tokens(tokens: list[str], cwd: str):
             continue
 
         if not after_double_dash and t.startswith("-"):
+            flags.append(t)
             if t == "--no-verify":
                 deny("Blocked by git-safety-guard: --no-verify is forbidden (Husky hooks must run).")
 
@@ -295,6 +337,36 @@ def check_git_tokens(tokens: list[str], cwd: str):
             except Exception:
                 pass
 
+    if subcmd == "reset" and "--hard" in flags:
+        pending_ask = "git reset --hard discards uncommitted changes. Confirm before proceeding."
+
+    if subcmd == "clean" and any(
+        f in ("-f", "--force") or (SHORT_CLUSTER_RE.match(f) and "f" in f[1:]) for f in flags
+    ):
+        pending_ask = "git clean -f permanently deletes untracked files. Confirm before proceeding."
+
+    if subcmd == "add" and (
+        any(f in ("-A", "--all") or (SHORT_CLUSTER_RE.match(f) and "A" in f[1:]) for f in flags)
+        or "." in positionals
+    ):
+        try:
+            res = subprocess.run(
+                ["git", "status", "--porcelain"],
+                cwd=cwd,
+                capture_output=True,
+                text=True,
+                timeout=2,
+            )
+            if any(line.startswith("?? ") for line in res.stdout.splitlines()):
+                pending_ask = (
+                    "Untracked files exist in the working tree; prefer staging explicit "
+                    "file paths instead of git add -A / ."
+                )
+        except Exception:
+            pass
+
+    return pending_ask
+
 
 def main():
     try:
@@ -308,8 +380,16 @@ def main():
     if not isinstance(cmd_line, str) or not cmd_line.strip():
         allow()
 
+    pending_force_ask = None
     for seg in split_segments(cmd_line):
-        check_git_tokens(tokenize(seg), cwd)
+        tokens = tokenize(seg)
+        check_prod_db_segment(seg, tokens)
+        ask_reason = check_git_tokens(tokens, cwd)
+        if ask_reason and not pending_force_ask:
+            pending_force_ask = ask_reason
+
+    if pending_force_ask:
+        force_ask(pending_force_ask)
 
     allow()
 
