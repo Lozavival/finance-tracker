@@ -50,6 +50,7 @@ Comprehensive project documentation is maintained under the [`docs/`](docs/) dir
 - [**External Interfaces**](docs/interfaces.md): External boundaries catalog including environment variables, database files, HTTP endpoints, desktop IPC channels, and local storage keys.
 - [**Business Rules**](docs/spec.md): Formal business constraints, calculation invariants, and domain rules.
 - [**Test Suite Reference**](docs/testing.md): Multi-tiered testing architecture (`node`, `happy-dom`, Playwright multi-viewport), test helpers, and traceability matrices.
+- [**Agent Harness**](.agents/README.md): Visual workflow architecture, lifecycle flowchart, modular rules, skills, and deterministic lifecycle hooks.
 
 ---
 

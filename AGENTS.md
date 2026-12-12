@@ -121,4 +121,4 @@ Propose or apply updates whenever:
 - **Keep it Actionable & Concise**: Document strict invariants, operational checklists, and prescriptive dos/don'ts. Put domain-specific details in `.agents/rules/*.md` and keep `AGENTS.md` well under Antigravity's 24 KB rule limit.
 - **Keep File Trees Accurate**: Sync `README.md` (`Project Architecture`) and `AGENTS.md` (`Architecture & Code Structure`) when structure changes.
 - **Preserve Ground Truth**: Never weaken architectural constraints (such as strict typing or zero hardcoded colors) without explicit user instruction.
-- **Synchronize with Specialized Skills**: When modifying workflows or verification steps, ensure complementary skills (`feature-implementation`, `pr-code-review`, `commit-message-generator`, `pull-request-generator`, `app-doc-generation`) remain aligned.
+- **Synchronize with Specialized Skills**: When modifying workflows or verification steps, ensure complementary skills (`feature-implementation`, `pr-code-review`, `commit-message-generator`, `pull-request-generator`, `app-doc-generation`) and [`.agents/README.md`](.agents/README.md) remain aligned.
