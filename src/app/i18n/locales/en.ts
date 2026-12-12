@@ -280,6 +280,7 @@ export const en = {
     firstInstallment: 'First installment',
     chooseDate: 'Choose date',
     formOfPayment: 'Form of payment',
+    noPaymentMethod: 'None',
     fromAccount: 'From account',
     toAccount: 'To account',
     installmentsHint: 'Installments are only available for credit card. This will be saved as a single expense.',
@@ -340,7 +341,6 @@ export const en = {
       differentAccounts: 'Origin and destination must be different.',
       selectAccount: 'Select an account.',
       selectCategory: 'Select a category.',
-      selectMethod: 'Select a payment method.',
     },
     futureDateNotice:
       'This date ({date}) is in the future. If intentional, it will be saved as a scheduled transaction.',

@@ -255,4 +255,150 @@ describe('TransactionFormDialog Component', () => {
     expect(onSave).toHaveBeenCalledTimes(1);
     expect(onSave.mock.calls[0][0].transaction.description).toBe('Scheduled Transfer');
   });
+
+  it('allows submitting a new single expense with None as payment method', () => {
+    const onSave = vi.fn();
+
+    renderWithProviders(
+      <TransactionFormDialog
+        open={true}
+        editing={null}
+        defaultDate={defaultDate}
+        defaultAccount="test-checking"
+        onOpenChange={vi.fn()}
+        onSave={onSave}
+      />,
+      { initialSettings },
+    );
+
+    fireEvent.change(screen.getByLabelText(/description/i), { target: { value: 'ETF Purchase' } });
+    fireEvent.change(document.getElementById('transaction-value') as HTMLInputElement, { target: { value: '500.00' } });
+
+    const paymentSelect = screen.getByRole('combobox', { name: /form of payment/i });
+    fireEvent.click(paymentSelect);
+    fireEvent.click(screen.getByRole('option', { name: /^none$/i }));
+
+    expect(screen.queryByLabelText(/installments/i)).not.toBeInTheDocument();
+
+    const submitBtn = screen.getByRole('button', { name: /^add transaction$/i });
+    fireEvent.submit(submitBtn.closest('form')!);
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+    const draft = onSave.mock.calls[0][0];
+    expect(draft.kind).toBe('single');
+    expect(draft.transaction.paymentMethodId).toBeUndefined();
+    expect('paymentMethodId' in draft.transaction).toBe(false);
+  });
+
+  it('allows submitting a new recurring expense with None as payment method', () => {
+    const onSave = vi.fn();
+
+    renderWithProviders(
+      <TransactionFormDialog
+        open={true}
+        editing={null}
+        defaultDate={defaultDate}
+        defaultAccount="test-checking"
+        initialRecurring={true}
+        onOpenChange={vi.fn()}
+        onSave={onSave}
+      />,
+      { initialSettings },
+    );
+
+    fireEvent.change(screen.getByLabelText(/description/i), { target: { value: 'Monthly Investment' } });
+    fireEvent.change(document.getElementById('transaction-value') as HTMLInputElement, { target: { value: '300.00' } });
+
+    const paymentSelect = screen.getByRole('combobox', { name: /form of payment/i });
+    fireEvent.click(paymentSelect);
+    fireEvent.click(screen.getByRole('option', { name: /^none$/i }));
+
+    const submitBtn = screen.getByRole('button', { name: /^add transaction$/i });
+    fireEvent.submit(submitBtn.closest('form')!);
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+    const draft = onSave.mock.calls[0][0];
+    expect(draft.kind).toBe('recurring');
+    expect(draft.transaction.paymentMethodId).toBeUndefined();
+    expect('paymentMethodId' in draft.transaction).toBe(false);
+  });
+
+  it('preserves None when editing an expense that has no payment method', () => {
+    const onSave = vi.fn();
+
+    renderWithProviders(
+      <TransactionFormDialog
+        open={true}
+        editing={{
+          kind: 'single',
+          transaction: {
+            id: 'tx-no-method',
+            date: defaultDate,
+            direction: 'expense',
+            value: 15000,
+            currency: 'USD',
+            description: 'Brokerage Deposit',
+            accountId: 'test-checking',
+            typeId: 'shopping',
+          },
+        }}
+        defaultDate={defaultDate}
+        onOpenChange={vi.fn()}
+        onSave={onSave}
+      />,
+      { initialSettings },
+    );
+
+    expect(screen.getByRole('combobox', { name: /form of payment/i })).toHaveTextContent(/^none$/i);
+
+    const submitBtn = screen.getByRole('button', { name: /save changes/i });
+    fireEvent.submit(submitBtn.closest('form')!);
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+    const draft = onSave.mock.calls[0][0];
+    expect(draft.kind).toBe('single');
+    expect(draft.transaction.paymentMethodId).toBeUndefined();
+    expect('paymentMethodId' in draft.transaction).toBe(false);
+  });
+
+  it('allows switching an existing expense payment method to None', () => {
+    const onSave = vi.fn();
+
+    renderWithProviders(
+      <TransactionFormDialog
+        open={true}
+        editing={{
+          kind: 'single',
+          transaction: {
+            id: 'tx-with-method',
+            date: defaultDate,
+            direction: 'expense',
+            value: 2500,
+            currency: 'USD',
+            description: 'Account Fee',
+            accountId: 'test-checking',
+            paymentMethodId: 'debit-card',
+            typeId: 'bills',
+          },
+        }}
+        defaultDate={defaultDate}
+        onOpenChange={vi.fn()}
+        onSave={onSave}
+      />,
+      { initialSettings },
+    );
+
+    const paymentSelect = screen.getByRole('combobox', { name: /form of payment/i });
+    fireEvent.click(paymentSelect);
+    fireEvent.click(screen.getByRole('option', { name: /^none$/i }));
+
+    const submitBtn = screen.getByRole('button', { name: /save changes/i });
+    fireEvent.submit(submitBtn.closest('form')!);
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+    const draft = onSave.mock.calls[0][0];
+    expect(draft.kind).toBe('single');
+    expect(draft.transaction.paymentMethodId).toBeUndefined();
+    expect('paymentMethodId' in draft.transaction).toBe(false);
+  });
 });

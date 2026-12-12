@@ -283,6 +283,7 @@ export const pt: Translations = {
     firstInstallment: 'Primeira parcela',
     chooseDate: 'Escolher data',
     formOfPayment: 'Forma de pagamento',
+    noPaymentMethod: 'Nenhum',
     fromAccount: 'Conta de origem',
     toAccount: 'Conta de destino',
     installmentsHint:
@@ -344,7 +345,6 @@ export const pt: Translations = {
       differentAccounts: 'As contas de origem e destino devem ser diferentes.',
       selectAccount: 'Selecione uma conta.',
       selectCategory: 'Selecione uma categoria.',
-      selectMethod: 'Selecione um método de pagamento.',
     },
     futureDateNotice: 'Esta data ({date}) é futura. Se for intencional, será salva como um lançamento agendado.',
   },

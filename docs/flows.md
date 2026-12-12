@@ -13,7 +13,7 @@ This document describes the operational user journeys of the Finance Tracker app
 1. User navigates to `/transactions` and clicks "+ Add Transaction".
 2. The transaction dialog opens with single expense mode selected by default.
 3. User selects flow direction: "Expense" (styled with red/orange theme accents) or "Income" (styled with green theme accents).
-4. User enters description, transaction date (typing directly or selecting from the calendar picker), amount, account, category type, and payment method. If a future date is chosen, an informational non-blocking notice confirms the entry will be saved as a scheduled transaction.
+4. User enters description, transaction date (typing directly or selecting from the calendar picker), amount, account, category type, and optionally a payment method for expenses (defaulting to the account's primary method, or selectable as "None"). If a future date is chosen, an informational non-blocking notice confirms the entry will be saved as a scheduled transaction.
 5. If required fields are missing, the amount is non-positive, or the transaction date is invalid, incomplete, or earlier than the selected account's opening date, validation highlights invalid fields with inline error messages and blocks saving → **END**.
 6. User clicks "Add Transaction"; dialog closes, transaction is appended to the ledger, and the record is persisted to the database.
 7. A temporary success notification confirms the creation.
@@ -31,7 +31,7 @@ This document describes the operational user journeys of the Finance Tracker app
 2. User opens the row action menu and clicks "Edit".
 3. The transaction dialog opens preloaded with the existing transaction data.
 4. User modifies target fields (e.g., adjusts amount, updates the date—displaying a non-blocking scheduled transaction notice if moved to a future date—or selects a new category).
-5. If user changes the account or amount, validation ensures the payment method remains valid for the chosen account; if required fields or the date are invalid, an inline error message appears and blocks saving → **END**.
+5. If user changes the account or amount, validation ensures the payment method remains valid for the chosen account (or "None"); if required fields or the date are invalid, an inline error message appears and blocks saving → **END**.
 6. User clicks "Save Changes"; dialog closes, table row is updated, and changes persist to the repository.
 7. Success notification confirms "Transaction updated" and all associated account balances and category charts refresh.
 
@@ -113,7 +113,7 @@ This document describes the operational user journeys of the Finance Tracker app
 
 1. User navigates to `/transactions` and clicks "Recurring Rules".
 2. The recurring rules dialog opens displaying all configured recurring rules; user clicks "New rule".
-3. Transaction form opens in recurring mode; user enters description, monthly amount, category, account, payment method, start date, and optional recurrence limit (ongoing or fixed number of occurrences).
+3. Transaction form opens in recurring mode; user enters description, monthly amount, category, account, optional payment method (for expenses, defaulting to the account's primary method or "None"), start date, and optional recurrence limit (ongoing or fixed number of occurrences).
 4. If required fields are missing or amount is non-positive, validation highlights invalid fields → **END**.
 5. User submits the rule; projected monthly occurrences are generated up to the 24-month horizon (or fixed count), linking each instance to the rule.
 6. The recurring rule and projected occurrences are persisted to database.

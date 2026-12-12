@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo, useRef, type FormEvent } from 'react';
-import { Check, Plus } from 'lucide-react';
+import { Check, Minus, Plus } from 'lucide-react';
 import { Button } from '@/components/primitives/button';
 import {
   Dialog,
@@ -53,9 +53,9 @@ export type TransactionFormDialogProps = {
   onSave: (draft: TransactionDraft) => void;
 };
 
-type FormErrors = Partial<
-  Record<'description' | 'value' | 'toValue' | 'date' | 'banks' | 'account' | 'type' | 'paymentMethod', string>
->;
+const NO_PAYMENT_METHOD = '__none__';
+
+type FormErrors = Partial<Record<'description' | 'value' | 'toValue' | 'date' | 'banks' | 'account' | 'type', string>>;
 
 export function TransactionFormDialog({
   open,
@@ -76,7 +76,7 @@ export function TransactionFormDialog({
   const [date, setDate] = useState<Date | undefined>(defaultDate);
   const [typeId, setTypeId] = useState<string>('');
   const [accountId, setAccountId] = useState<string>('');
-  const [paymentMethodId, setPaymentMethodId] = useState<string>('');
+  const [paymentMethodId, setPaymentMethodId] = useState<string>(NO_PAYMENT_METHOD);
   const [installments, setInstallments] = useState<number | ''>(1);
 
   // Recurrence
@@ -213,7 +213,7 @@ export function TransactionFormDialog({
       setCurrency(accCurrs[0] || 'USD');
       const allowedIds = getAllowedPaymentMethodIds(acc);
       const allowedMethods = settings.paymentMethods.filter(m => allowedIds.includes(m.id));
-      setPaymentMethodId(allowedMethods[0]?.id || '');
+      setPaymentMethodId(allowedMethods[0]?.id || NO_PAYMENT_METHOD);
       setInstallments(1);
       setIsRecurring(Boolean(initialRecurring));
       setRecurringLimitKind('infinite');
@@ -228,7 +228,7 @@ export function TransactionFormDialog({
     const resolveDefaultMethodForAccount = (targetAccId: string): string => {
       const targetAcc = findAccount(targetAccId);
       const allowed = getAllowedPaymentMethodIds(targetAcc);
-      return settings.paymentMethods.find(m => allowed.includes(m.id))?.id || '';
+      return settings.paymentMethods.find(m => allowed.includes(m.id))?.id || NO_PAYMENT_METHOD;
     };
 
     if (editing.kind === 'transfer') {
@@ -244,7 +244,7 @@ export function TransactionFormDialog({
       setTypeId(TRANSFER_TYPE_ID);
       setAccountId(editing.outgoing.accountId);
       setCurrency(editing.outgoing.currency);
-      setPaymentMethodId(settings.paymentMethods[0]?.id || '');
+      setPaymentMethodId(NO_PAYMENT_METHOD);
       setInstallments(1);
       setIsRecurring(false);
     } else if (editing.kind === 'installments') {
@@ -258,7 +258,7 @@ export function TransactionFormDialog({
       setTypeId(first.typeId);
       setAccountId(first.accountId);
       setCurrency(first.currency);
-      setPaymentMethodId(first.paymentMethodId ?? resolveDefaultMethodForAccount(first.accountId));
+      setPaymentMethodId(first.paymentMethodId ?? NO_PAYMENT_METHOD);
       setInstallments(editing.series.length);
       setIsRecurring(false);
       setFromAccountId(firstAcc);
@@ -275,7 +275,11 @@ export function TransactionFormDialog({
       setTypeId(first.typeId);
       setAccountId(first.accountId);
       setCurrency(first.currency);
-      setPaymentMethodId(first.paymentMethodId ?? resolveDefaultMethodForAccount(first.accountId));
+      setPaymentMethodId(
+        first.direction === 'expense'
+          ? (first.paymentMethodId ?? NO_PAYMENT_METHOD)
+          : resolveDefaultMethodForAccount(first.accountId),
+      );
       setInstallments(1);
       setIsRecurring(true);
       if (first.recurring?.total) {
@@ -299,7 +303,11 @@ export function TransactionFormDialog({
       setTypeId(tx.typeId);
       setAccountId(tx.accountId);
       setCurrency(tx.currency);
-      setPaymentMethodId(tx.paymentMethodId ?? resolveDefaultMethodForAccount(tx.accountId));
+      setPaymentMethodId(
+        tx.direction === 'expense'
+          ? (tx.paymentMethodId ?? NO_PAYMENT_METHOD)
+          : resolveDefaultMethodForAccount(tx.accountId),
+      );
       setInstallments(1);
       setIsRecurring(Boolean(tx.recurring));
       if (tx.recurring?.total) {
@@ -328,8 +336,12 @@ export function TransactionFormDialog({
 
   // Adjust paymentMethodId if selected account changes and current method is not allowed
   useEffect(() => {
-    if (paymentMethodId && !availablePaymentMethods.some(m => m.id === paymentMethodId)) {
-      const fallback = availablePaymentMethods[0]?.id || '';
+    if (
+      paymentMethodId &&
+      paymentMethodId !== NO_PAYMENT_METHOD &&
+      !availablePaymentMethods.some(m => m.id === paymentMethodId)
+    ) {
+      const fallback = availablePaymentMethods[0]?.id || NO_PAYMENT_METHOD;
       setPaymentMethodId(fallback);
     }
   }, [paymentMethodId, availablePaymentMethods]);
@@ -429,9 +441,6 @@ export function TransactionFormDialog({
       if (!typeId) {
         nextErrors.type = t('transactions.errors.selectCategory');
       }
-      if (mode === 'expense' && !paymentMethodId) {
-        nextErrors.paymentMethod = t('transactions.errors.selectMethod');
-      }
     }
 
     const hasDateBlockingError = !date || !dateInputState.isValid;
@@ -450,6 +459,8 @@ export function TransactionFormDialog({
 
     const valueCents = dollarsToCents(normalizedValue);
     const toValueCents = dollarsToCents(normalizedToValue);
+    const resolvedPaymentMethodId =
+      mode === 'expense' && paymentMethodId && paymentMethodId !== NO_PAYMENT_METHOD ? paymentMethodId : undefined;
 
     let draft: TransactionDraft;
     if (mode === 'transfer') {
@@ -472,7 +483,7 @@ export function TransactionFormDialog({
           typeId,
           accountId,
           currency,
-          ...(mode === 'expense' ? { paymentMethodId } : {}),
+          ...(resolvedPaymentMethodId ? { paymentMethodId: resolvedPaymentMethodId } : {}),
         },
         startDate: date,
         value: valueCents,
@@ -508,7 +519,7 @@ export function TransactionFormDialog({
           direction: mode,
           typeId,
           accountId,
-          ...(mode === 'expense' ? { paymentMethodId } : {}),
+          ...(resolvedPaymentMethodId ? { paymentMethodId: resolvedPaymentMethodId } : {}),
         },
       };
     }
@@ -553,7 +564,7 @@ export function TransactionFormDialog({
   }, [settings.accounts, fromAccountId, toAccountId, t]);
 
   const paymentOptions = useMemo(() => {
-    return availablePaymentMethods.map(m => {
+    const allowed = availablePaymentMethods.map(m => {
       const Icon = getIcon(m.icon);
       return {
         value: m.id,
@@ -561,7 +572,15 @@ export function TransactionFormDialog({
         icon: <Icon className="w-3.5 h-3.5 text-muted-foreground" />,
       };
     });
-  }, [availablePaymentMethods]);
+    return [
+      ...allowed,
+      {
+        value: NO_PAYMENT_METHOD,
+        label: t('transactions.noPaymentMethod'),
+        icon: <Minus className="w-3.5 h-3.5 text-muted-foreground" />,
+      },
+    ];
+  }, [availablePaymentMethods, t]);
 
   return (
     <>
@@ -707,7 +726,6 @@ export function TransactionFormDialog({
                           value={paymentMethodId}
                           options={paymentOptions}
                           onChange={setPaymentMethodId}
-                          error={errors.paymentMethod}
                         />
                         {canUseInstallments && !isRecurring && (
                           <InstallmentsField
