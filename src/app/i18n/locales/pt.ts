@@ -339,6 +339,8 @@ export const pt: Translations = {
     errors: {
       enterDescription: 'Informe uma descrição.',
       enterValue: 'Informe um valor maior que zero.',
+      invalidFormat: 'Formato numérico inválido.',
+      valueTooLarge: 'O valor é muito alto.',
       valueTooSmall: 'O valor total é muito baixo para ser parcelado.',
       invalidInstallments: 'Informe um número inteiro de parcelas entre 1 e {max}.',
       invalidRecurringCount: 'Informe um número inteiro de meses entre 1 e {max}.',
@@ -569,6 +571,8 @@ export const pt: Translations = {
       selectOpeningDate: 'Selecione uma data de abertura.',
       cardNameRequired: 'O nome do cartão é obrigatório.',
       validCardLimit: 'Informe um limite de cartão válido.',
+      invalidFormat: 'Formato numérico inválido.',
+      valueTooLarge: 'O valor é muito alto.',
       dayRange: 'Deve ser entre 1 e 31.',
       selectMethod: 'Selecione ao menos um método de pagamento para esta conta bancária.',
       cannotDisableMethod: 'Não é possível desativar {name}: {count} transação(ões) estão usando este método.',

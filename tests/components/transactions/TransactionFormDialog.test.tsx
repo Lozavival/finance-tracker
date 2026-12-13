@@ -509,4 +509,43 @@ describe('TransactionFormDialog Component', () => {
       ),
     ).not.toThrow();
   });
+
+  it('shows distinct errors for empty/non-positive, invalid format, and oversized amounts', () => {
+    const onSave = vi.fn();
+
+    renderWithProviders(
+      <TransactionFormDialog
+        open={true}
+        editing={null}
+        defaultDate={defaultDate}
+        defaultAccount="test-checking"
+        onOpenChange={vi.fn()}
+        onSave={onSave}
+      />,
+      { initialSettings },
+    );
+
+    const submitBtn = screen.getByRole('button', { name: /^add transaction$/i });
+    const form = submitBtn.closest('form')!;
+    const amountInput = document.getElementById('transaction-value') as HTMLInputElement;
+
+    fireEvent.change(amountInput, { target: { value: '' } });
+    fireEvent.submit(form);
+    expect(screen.getByText('Enter a value greater than zero.')).toBeInTheDocument();
+
+    fireEvent.change(amountInput, { target: { value: '0' } });
+    fireEvent.submit(form);
+    expect(screen.getByText('Enter a value greater than zero.')).toBeInTheDocument();
+
+    for (const badFormat of ['1.234.567', '12,34.56', 'abc']) {
+      fireEvent.change(amountInput, { target: { value: badFormat } });
+      fireEvent.submit(form);
+      expect(screen.getByText('Invalid number format.')).toBeInTheDocument();
+    }
+
+    fireEvent.change(amountInput, { target: { value: '9999999999999999' } });
+    fireEvent.submit(form);
+    expect(screen.getByText('Value is too large.')).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+  });
 });

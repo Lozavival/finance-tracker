@@ -138,4 +138,40 @@ describe('AccountFormDialog Component', () => {
     expect(dueInput).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getAllByText(/must be between 1 and 31/i)).toHaveLength(2);
   });
+
+  it('shows distinct format and overflow errors for opening balance and card limit', () => {
+    const onSave = vi.fn();
+
+    renderWithProviders(
+      <AccountFormDialog
+        open={true}
+        onOpenChange={vi.fn()}
+        account={TEST_CREDIT_CARD_ACCOUNT}
+        transactions={[]}
+        onSave={onSave}
+      />,
+    );
+
+    const balanceInput = document.getElementById('opening-balance-usd') as HTMLInputElement;
+    const limitInput = document.getElementById('card-limit') as HTMLInputElement;
+    const form = screen.getByRole('button', { name: /save changes/i }).closest('form')!;
+
+    fireEvent.change(balanceInput, { target: { value: '1.234.567' } });
+    fireEvent.change(limitInput, { target: { value: '12,34.56' } });
+    fireEvent.submit(form);
+
+    expect(onSave).not.toHaveBeenCalled();
+    expect(balanceInput).toHaveAttribute('aria-invalid', 'true');
+    expect(limitInput).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getAllByText('Invalid number format.')).toHaveLength(2);
+
+    fireEvent.change(balanceInput, { target: { value: '9999999999999999' } });
+    fireEvent.change(limitInput, { target: { value: '9999999999999999' } });
+    fireEvent.submit(form);
+
+    expect(onSave).not.toHaveBeenCalled();
+    expect(balanceInput).toHaveAttribute('aria-invalid', 'true');
+    expect(limitInput).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getAllByText('Value is too large.')).toHaveLength(2);
+  });
 });

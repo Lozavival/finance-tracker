@@ -335,6 +335,8 @@ export const en = {
     errors: {
       enterDescription: 'Enter a description.',
       enterValue: 'Enter a value greater than zero.',
+      invalidFormat: 'Invalid number format.',
+      valueTooLarge: 'Value is too large.',
       valueTooSmall: 'Total value is too small to split.',
       invalidInstallments: 'Enter a whole number of installments between 1 and {max}.',
       invalidRecurringCount: 'Enter a whole number of months between 1 and {max}.',
@@ -563,6 +565,8 @@ export const en = {
       selectOpeningDate: 'Select an opening date.',
       cardNameRequired: 'Card name is required.',
       validCardLimit: 'Enter a valid card limit.',
+      invalidFormat: 'Invalid number format.',
+      valueTooLarge: 'Value is too large.',
       dayRange: 'Must be between 1 and 31.',
       selectMethod: 'Please select at least one payment method for this bank account.',
       cannotDisableMethod: 'Cannot disable {name}: {count} transaction(s) are using it.',

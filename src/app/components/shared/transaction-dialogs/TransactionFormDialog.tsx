@@ -413,25 +413,26 @@ export function TransactionFormDialog({
     const normalizedValue = parseDecimalInput(value);
     const normalizedToValue = isCrossTransfer ? parseDecimalInput(toValue) : normalizedValue;
 
+    const validatePositiveAmount = (raw: string, parsed: number): string | undefined => {
+      if (!raw.trim()) return t('transactions.errors.enterValue');
+      if (!Number.isFinite(parsed)) return t('transactions.errors.invalidFormat');
+      if (parsed <= 0) return t('transactions.errors.enterValue');
+      if (!Number.isSafeInteger(dollarsToCents(parsed))) return t('transactions.errors.valueTooLarge');
+      return undefined;
+    };
+
     if (mode !== 'transfer' && !normalizedDescription) {
       nextErrors.description = t('transactions.errors.enterDescription');
     }
-    if (
-      !value ||
-      !Number.isFinite(normalizedValue) ||
-      normalizedValue <= 0 ||
-      !Number.isSafeInteger(dollarsToCents(normalizedValue))
-    ) {
-      nextErrors.value = t('transactions.errors.enterValue');
+    const valueError = validatePositiveAmount(value, normalizedValue);
+    if (valueError) {
+      nextErrors.value = valueError;
     }
-    if (
-      isCrossTransfer &&
-      (!toValue ||
-        !Number.isFinite(normalizedToValue) ||
-        normalizedToValue <= 0 ||
-        !Number.isSafeInteger(dollarsToCents(normalizedToValue)))
-    ) {
-      nextErrors.toValue = t('transactions.errors.enterValue');
+    if (isCrossTransfer) {
+      const toValueError = validatePositiveAmount(toValue, normalizedToValue);
+      if (toValueError) {
+        nextErrors.toValue = toValueError;
+      }
     }
     if (canUseInstallments && !isRecurring && !isInstallmentsValid) {
       nextErrors.installments = t('transactions.errors.invalidInstallments', { max: MAX_INSTALLMENTS });
