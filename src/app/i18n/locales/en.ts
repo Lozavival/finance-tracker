@@ -937,7 +937,7 @@ export const en = {
       desc: 'Configure alert triggers, operational toasts, and notification history.',
       successToasts: 'Show operation confirmations',
       successToastsDesc:
-        'Display brief popups when creating, updating, or deleting items. Errors and undo actions always display.',
+        'Display brief popups and unread badge counts when creating, updating, or deleting items. Events are still recorded in Activity, and errors or undo actions always notify.',
       budgetWarningThreshold: 'Budget warning threshold',
       budgetWarningThresholdDesc:
         'Trigger a warning alert when category spending reaches this percentage. Critical alert is always at 100%.',

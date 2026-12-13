@@ -105,4 +105,58 @@ describe('NotificationsContext Integration', () => {
       result.current.reportSyncError(new Error('Simulated network failure'));
     });
   });
+
+  it('logs unread confirmation activity when successToasts is enabled', async () => {
+    const { result } = renderHook(() => useNotifications(), { wrapper });
+
+    act(() => {
+      result.current.notify.success('feedback.saved');
+      result.current.notify.info('goals.toasts.allocationsReset');
+    });
+
+    await act(async () => {
+      result.current.notify.successWhen(Promise.resolve(true), 'notifications.ops.txAdded');
+      await Promise.resolve();
+    });
+
+    expect(result.current.activity).toHaveLength(3);
+    expect(result.current.unreadActivityCount).toBe(3);
+    expect(result.current.activity.every(entry => entry.readAt === undefined)).toBe(true);
+  });
+
+  it('keeps activity log entries as pre-read without incrementing unread badge when successToasts is disabled', async () => {
+    const { result } = renderHook(() => useNotifications(), { wrapper });
+
+    act(() => {
+      result.current.updatePreferences({ successToasts: false });
+    });
+
+    act(() => {
+      result.current.notify.success('feedback.saved');
+      result.current.notify.info('goals.toasts.allocationsReset');
+    });
+
+    await act(async () => {
+      result.current.notify.successWhen(Promise.resolve(true), 'notifications.ops.txAdded');
+      await Promise.resolve();
+    });
+
+    expect(result.current.activity).toHaveLength(3);
+    expect(result.current.unreadActivityCount).toBe(0);
+    expect(result.current.activity.every(entry => typeof entry.readAt === 'string')).toBe(true);
+
+    // Errors, undoable deletions, and sync errors still increment unreadActivityCount
+    act(() => {
+      result.current.notify.error('notifications.ops.syncFailed');
+      result.current.notify.undoable({
+        id: 'undo-while-muted',
+        messageKey: 'transactions.deleted',
+        onUndo: vi.fn(),
+      });
+      result.current.reportSyncError(new Error('Network down'));
+    });
+
+    expect(result.current.activity).toHaveLength(6);
+    expect(result.current.unreadActivityCount).toBe(3);
+  });
 });

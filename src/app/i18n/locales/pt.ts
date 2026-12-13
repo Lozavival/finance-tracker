@@ -950,7 +950,7 @@ export const pt: Translations = {
       desc: 'Configure gatilhos de alerta, mensagens operacionais e histórico de notificações.',
       successToasts: 'Exibir confirmações de operações',
       successToastsDesc:
-        'Exibe avisos rápidos ao criar, editar ou excluir itens. Erros e ações de desfazer sempre são exibidos.',
+        'Exibe avisos rápidos e contador de não lidas ao criar, editar ou excluir itens. Eventos continuam no histórico de Atividades, e erros ou ações de desfazer sempre notificam.',
       budgetWarningThreshold: 'Limite de alerta de orçamento',
       budgetWarningThresholdDesc:
         'Dispara um alerta de aviso quando os gastos da categoria atingem essa porcentagem. Alerta crítico sempre em 100%.',

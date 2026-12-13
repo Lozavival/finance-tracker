@@ -118,23 +118,29 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const logActivity = useCallback((level: ActivityEntry['level'], messageKey: string, params?: TranslationParams) => {
-    const entry: ActivityEntry = {
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      level,
-      messageKey,
-      params,
-      createdAt: new Date().toISOString(),
-    };
-    setActivity(prev => appendActivity(prev, entry, new Date()));
-  }, []);
+  const logActivity = useCallback(
+    (level: ActivityEntry['level'], messageKey: string, params?: TranslationParams, markRead = false) => {
+      const now = new Date();
+      const nowIso = now.toISOString();
+      const entry: ActivityEntry = {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        level,
+        messageKey,
+        params,
+        createdAt: nowIso,
+        ...(markRead ? { readAt: nowIso } : {}),
+      };
+      setActivity(prev => appendActivity(prev, entry, now));
+    },
+    [],
+  );
 
   const notify = useMemo(
     () => ({
       success: (key: TranslationKey, opts?: NotifyOptions) => {
         notifLogger.debug(`Toast success [${key}]`, opts);
         if (opts?.log !== false) {
-          logActivity('success', key, opts?.params);
+          logActivity('success', key, opts?.params, !prefsRef.current.successToasts);
         }
         if (prefsRef.current.successToasts) {
           toast.success(t(key, opts?.params), {
@@ -152,7 +158,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       info: (key: TranslationKey, opts?: NotifyOptions) => {
         notifLogger.info(`Toast info [${key}]`, opts);
         if (opts?.log !== false) {
-          logActivity('info', key, opts?.params);
+          logActivity('info', key, opts?.params, !prefsRef.current.successToasts);
         }
         if (prefsRef.current.successToasts) {
           toast.info(t(key, opts?.params), {
@@ -213,7 +219,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
           success => {
             if (success) {
               if (opts?.log !== false) {
-                logActivity('success', key, opts?.params);
+                logActivity('success', key, opts?.params, !prefsRef.current.successToasts);
               }
               if (prefsRef.current.successToasts) {
                 toast.success(t(key, opts?.params), {
