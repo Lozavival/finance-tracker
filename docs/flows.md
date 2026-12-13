@@ -60,7 +60,7 @@ This document describes the operational user journeys of the Finance Tracker app
 
 1. User clicks "+ Add Transaction" on `/transactions` in "Expense" mode.
 2. User enters total purchase amount (e.g., $100.00), first installment date (e.g., 2026-01-31), selects an account with a credit card payment method, and inputs number of installments (2 to 48).
-3. If the total amount is too small to allocate at least $0.01 per installment, validation displays an inline error and blocks submission → **END**.
+3. If the installment count is invalid (empty, zero, negative, non-integer, or greater than 48) or if the total amount is too small to allocate at least $0.01 per installment, validation displays a localized inline error and blocks submission → **END**.
 4. The form calculates and displays a real-time cent-exact preview, allocating remainder cents to the first installment (e.g., $100.00 across 3 installments becomes 1 × $33.34 + 2 × $33.33).
 5. Date clamping ensures subsequent installments stay on valid month-end days (e.g., Jan 31 → Feb 28/29 → Mar 31).
 6. User clicks "Add Transaction"; each installment is assigned a shared group identifier and installment index labels (`1/3`, `2/3`, `3/3`).

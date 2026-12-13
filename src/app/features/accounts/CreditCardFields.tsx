@@ -47,7 +47,7 @@ export function CreditCardFields({ values, onChange, errors = {}, isEditing = fa
             aria-invalid={Boolean(errors.name)}
             className="h-11 border-border bg-foreground/5 text-foreground placeholder:text-muted-foreground"
           />
-          {errors.name && <div className="text-xs text-destructive">{errors.name}</div>}
+          {errors.name && <div className="text-sm text-destructive">{errors.name}</div>}
         </div>
 
         <div className="space-y-2">
@@ -56,16 +56,15 @@ export function CreditCardFields({ values, onChange, errors = {}, isEditing = fa
           </Label>
           <Input
             id="card-limit"
-            type="number"
-            min="0"
-            step="100"
+            type="text"
+            inputMode="decimal"
             value={values.limit}
             onChange={e => updateField('limit', e.target.value)}
             placeholder="5000"
             aria-invalid={Boolean(errors.limit)}
             className="h-11 border-border bg-foreground/5 text-foreground placeholder:text-muted-foreground tabular-nums"
           />
-          {errors.limit && <div className="text-xs text-destructive">{errors.limit}</div>}
+          {errors.limit && <div className="text-sm text-destructive">{errors.limit}</div>}
         </div>
 
         <div className="space-y-2">
@@ -83,7 +82,7 @@ export function CreditCardFields({ values, onChange, errors = {}, isEditing = fa
             aria-invalid={Boolean(errors.closingDay)}
             className="h-11 border-border bg-foreground/5 text-foreground placeholder:text-muted-foreground tabular-nums"
           />
-          {errors.closingDay && <div className="text-xs text-destructive">{errors.closingDay}</div>}
+          {errors.closingDay && <div className="text-sm text-destructive">{errors.closingDay}</div>}
         </div>
 
         <div className="space-y-2">
@@ -101,7 +100,7 @@ export function CreditCardFields({ values, onChange, errors = {}, isEditing = fa
             aria-invalid={Boolean(errors.dueDay)}
             className="h-11 border-border bg-foreground/5 text-foreground placeholder:text-muted-foreground tabular-nums"
           />
-          {errors.dueDay && <div className="text-xs text-destructive">{errors.dueDay}</div>}
+          {errors.dueDay && <div className="text-sm text-destructive">{errors.dueDay}</div>}
         </div>
       </div>
 

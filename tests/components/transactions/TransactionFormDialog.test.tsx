@@ -401,4 +401,52 @@ describe('TransactionFormDialog Component', () => {
     expect(draft.transaction.paymentMethodId).toBeUndefined();
     expect('paymentMethodId' in draft.transaction).toBe(false);
   });
+
+  it('uses noValidate and validates invalid installment counts without crashing', () => {
+    const onSave = vi.fn();
+
+    renderWithProviders(
+      <TransactionFormDialog
+        open={true}
+        editing={null}
+        defaultDate={defaultDate}
+        defaultAccount="test-credit-card"
+        onOpenChange={vi.fn()}
+        onSave={onSave}
+      />,
+      { initialSettings },
+    );
+
+    const submitBtn = screen.getByRole('button', { name: /^add transaction$/i });
+    const form = submitBtn.closest('form')!;
+    expect(form).toHaveAttribute('novalidate');
+
+    fireEvent.change(screen.getByLabelText(/description/i), { target: { value: 'Laptop' } });
+    fireEvent.change(document.getElementById('transaction-value') as HTMLInputElement, {
+      target: { value: '1200.00' },
+    });
+
+    const installmentsInput = document.getElementById('transaction-installments') as HTMLInputElement;
+    expect(installmentsInput).toBeInTheDocument();
+
+    for (const invalidValue of ['0', '-1', '', '2.5', '49']) {
+      fireEvent.change(installmentsInput, { target: { value: invalidValue } });
+      expect(screen.queryByText(/×/)).not.toBeInTheDocument();
+
+      fireEvent.submit(form);
+      expect(onSave).not.toHaveBeenCalled();
+      expect(installmentsInput).toHaveAttribute('aria-invalid', 'true');
+      expect(screen.getByText(/whole number of installments between 1 and 48/i)).toBeInTheDocument();
+    }
+
+    fireEvent.change(installmentsInput, { target: { value: '3' } });
+    expect(screen.queryByText(/whole number of installments between 1 and 48/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/3 × \$400\.00/)).toBeInTheDocument();
+
+    fireEvent.submit(form);
+    expect(onSave).toHaveBeenCalledTimes(1);
+    const draft = onSave.mock.calls[0][0];
+    expect(draft.kind).toBe('installments');
+    expect(draft.count).toBe(3);
+  });
 });

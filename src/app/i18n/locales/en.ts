@@ -336,6 +336,7 @@ export const en = {
       enterDescription: 'Enter a description.',
       enterValue: 'Enter a value greater than zero.',
       valueTooSmall: 'Total value is too small to split.',
+      invalidInstallments: 'Enter a whole number of installments between 1 and {max}.',
       chooseDate: 'Choose a transaction date.',
       beforeOpeningDate: "Date cannot be earlier than {account}'s opening date ({date}).",
       differentAccounts: 'Origin and destination must be different.',

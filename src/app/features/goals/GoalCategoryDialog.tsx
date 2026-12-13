@@ -128,7 +128,7 @@ export function GoalCategoryDialog({
           <DialogDescription className="text-sm text-muted-foreground">{t('goals.goalModalDesc')}</DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="flex-1 overflow-y-auto p-6 space-y-4">
           <div className="space-y-2">
             <Label htmlFor="category-name" className="text-foreground">
               {t('goals.categoryName')}

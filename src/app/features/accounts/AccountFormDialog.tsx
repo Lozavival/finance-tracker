@@ -133,7 +133,8 @@ export function AccountFormDialog({
       if (account.card) {
         setCardValues({
           name: account.card.name,
-          limit: (account.card.limit / 100).toFixed(0),
+          limit:
+            account.card.limit % 100 === 0 ? String(account.card.limit / 100) : (account.card.limit / 100).toFixed(2),
           closingDay: account.card.closingDay,
           dueDay: account.card.dueDay,
         });
@@ -355,16 +356,16 @@ export function AccountFormDialog({
       if (!cardValues.name.trim()) {
         nextErrors.cardName = t('accounts.errors.cardNameRequired');
       }
-      const numLimit = Number(cardValues.limit);
-      if (isNaN(numLimit) || numLimit < 0) {
+      const numLimit = parseDecimalInput(cardValues.limit);
+      if (!cardValues.limit.trim() || !Number.isFinite(numLimit) || numLimit < 0) {
         nextErrors.cardLimit = t('accounts.errors.validCardLimit');
       }
       const closing = Number(cardValues.closingDay);
-      if (!closing || closing < 1 || closing > 31) {
+      if (cardValues.closingDay === '' || !Number.isInteger(closing) || closing < 1 || closing > 31) {
         nextErrors.cardClosing = t('accounts.errors.dayRange');
       }
       const due = Number(cardValues.dueDay);
-      if (!due || due < 1 || due > 31) {
+      if (cardValues.dueDay === '' || !Number.isInteger(due) || due < 1 || due > 31) {
         nextErrors.cardDue = t('accounts.errors.dayRange');
       }
     }
@@ -414,7 +415,7 @@ export function AccountFormDialog({
         hasCard && kind !== 'Cash'
           ? {
               name: cardValues.name.trim(),
-              limit: Math.round(Number(cardValues.limit) * 100),
+              limit: dollarsToCents(parseDecimalInput(cardValues.limit)),
               closingDay: Number(cardValues.closingDay),
               dueDay: Number(cardValues.dueDay),
             }
@@ -434,7 +435,7 @@ export function AccountFormDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="gap-0 overflow-hidden border-border bg-popover p-0 text-foreground shadow-2xl sm:max-w-xl max-h-[calc(100dvh-2rem)] flex flex-col">
-        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+        <form onSubmit={handleSubmit} noValidate className="flex flex-col flex-1 min-h-0 overflow-hidden">
           <DialogHeader className="border-b border-border p-6 pr-14 flex-shrink-0">
             <DialogTitle>{isEditing ? t('accounts.dialog.editTitle') : t('accounts.dialog.newTitle')}</DialogTitle>
             <DialogDescription className="text-muted-foreground">
@@ -456,7 +457,7 @@ export function AccountFormDialog({
                   aria-invalid={Boolean(errors.name)}
                   className="h-11 border-border bg-foreground/5 text-foreground placeholder:text-muted-foreground"
                 />
-                {errors.name && <div className="text-xs text-theme-red">{errors.name}</div>}
+                {errors.name && <div className="text-sm text-destructive">{errors.name}</div>}
               </div>
 
               <div className="space-y-2">
@@ -505,10 +506,11 @@ export function AccountFormDialog({
                     maxLength={3}
                     onChange={e => setInitials(e.target.value.toUpperCase())}
                     placeholder={t('accounts.dialog.initialsPlaceholder')}
+                    aria-invalid={Boolean(errors.initials)}
                     className="h-11 border-border bg-foreground/5 text-foreground uppercase"
                   />
                 </div>
-                {errors.initials && <div className="text-xs text-theme-red">{errors.initials}</div>}
+                {errors.initials && <div className="text-sm text-destructive">{errors.initials}</div>}
               </div>
 
               <ColorPicker value={color} onChange={setColor} label={t('accounts.dialog.themeColor')} />
@@ -565,10 +567,13 @@ export function AccountFormDialog({
                       value={openingBalanceBRL}
                       onChange={e => setOpeningBalanceBRL(e.target.value)}
                       placeholder="0.00"
+                      aria-invalid={Boolean(errors.openingBalanceBRL)}
                       className="h-11 pl-9 border-border bg-foreground/5 text-foreground"
                     />
                   </div>
-                  {errors.openingBalanceBRL && <div className="text-xs text-theme-red">{errors.openingBalanceBRL}</div>}
+                  {errors.openingBalanceBRL && (
+                    <div className="text-sm text-destructive">{errors.openingBalanceBRL}</div>
+                  )}
                 </div>
               )}
 
@@ -588,10 +593,13 @@ export function AccountFormDialog({
                       value={openingBalanceUSD}
                       onChange={e => setOpeningBalanceUSD(e.target.value)}
                       placeholder="0.00"
+                      aria-invalid={Boolean(errors.openingBalanceUSD)}
                       className="h-11 pl-7 border-border bg-foreground/5 text-foreground"
                     />
                   </div>
-                  {errors.openingBalanceUSD && <div className="text-xs text-theme-red">{errors.openingBalanceUSD}</div>}
+                  {errors.openingBalanceUSD && (
+                    <div className="text-sm text-destructive">{errors.openingBalanceUSD}</div>
+                  )}
                 </div>
               )}
 
@@ -626,7 +634,7 @@ export function AccountFormDialog({
                   hasError={Boolean(errors.openingDate)}
                   className="h-11"
                 />
-                {errors.openingDate && <div className="text-xs text-theme-red">{errors.openingDate}</div>}
+                {errors.openingDate && <div className="text-sm text-destructive">{errors.openingDate}</div>}
               </div>
             </div>
 

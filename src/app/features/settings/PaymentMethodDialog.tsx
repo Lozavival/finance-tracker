@@ -91,7 +91,7 @@ export function PaymentMethodDialog({ open, onOpenChange, method, onSave }: Paym
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="gap-0 overflow-hidden border-border bg-popover p-0 text-foreground shadow-2xl sm:max-w-md max-h-[calc(100dvh-2rem)] flex flex-col">
-        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+        <form onSubmit={handleSubmit} noValidate className="flex flex-col flex-1 min-h-0 overflow-hidden">
           <DialogHeader className="border-b border-border p-6 pr-14 shrink-0">
             <DialogTitle>{isEditing ? t('settings.methods.editTitle') : t('settings.methods.addTitle')}</DialogTitle>
             <DialogDescription className="text-muted-foreground">

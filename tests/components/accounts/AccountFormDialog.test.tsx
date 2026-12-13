@@ -3,7 +3,7 @@ import React from 'react';
 import { screen, fireEvent } from '@testing-library/react';
 import { AccountFormDialog } from '@/features/accounts/AccountFormDialog';
 import { renderWithProviders } from '../../helpers/render-with-providers';
-import { TEST_CHECKING_ACCOUNT } from '../../fixtures/test-accounts';
+import { TEST_CHECKING_ACCOUNT, TEST_CREDIT_CARD_ACCOUNT } from '../../fixtures/test-accounts';
 
 describe('AccountFormDialog Component', () => {
   beforeEach(() => {
@@ -59,5 +59,83 @@ describe('AccountFormDialog Component', () => {
 
     expect(onSave).toHaveBeenCalledTimes(1);
     expect(onSave.mock.calls[0][0].openingBalances.USD).toBe(50025);
+  });
+
+  it('uses noValidate and accepts arbitrary or comma-decimal credit card limits', () => {
+    const onSave = vi.fn();
+
+    renderWithProviders(
+      <AccountFormDialog
+        open={true}
+        onOpenChange={vi.fn()}
+        account={TEST_CREDIT_CARD_ACCOUNT}
+        transactions={[]}
+        onSave={onSave}
+      />,
+    );
+
+    const submitBtn = screen.getByRole('button', { name: /save changes/i });
+    const form = submitBtn.closest('form')!;
+    expect(form).toHaveAttribute('novalidate');
+
+    const limitInput = document.getElementById('card-limit') as HTMLInputElement;
+    expect(limitInput).toHaveAttribute('type', 'text');
+    expect(limitInput).toHaveAttribute('inputmode', 'decimal');
+
+    fireEvent.change(limitInput, { target: { value: '2510' } });
+    fireEvent.submit(form);
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave.mock.calls[0][0].card?.limit).toBe(251000);
+
+    onSave.mockClear();
+    fireEvent.change(limitInput, { target: { value: '2510,50' } });
+    fireEvent.submit(form);
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave.mock.calls[0][0].card?.limit).toBe(251050);
+  });
+
+  it('shows localized inline errors for invalid card limit and billing days without calling onSave', () => {
+    const onSave = vi.fn();
+
+    renderWithProviders(
+      <AccountFormDialog
+        open={true}
+        onOpenChange={vi.fn()}
+        account={TEST_CREDIT_CARD_ACCOUNT}
+        transactions={[]}
+        onSave={onSave}
+      />,
+    );
+
+    const limitInput = document.getElementById('card-limit') as HTMLInputElement;
+    const closingInput = document.getElementById('card-closing-day') as HTMLInputElement;
+    const dueInput = document.getElementById('card-due-day') as HTMLInputElement;
+    const form = screen.getByRole('button', { name: /save changes/i }).closest('form')!;
+
+    fireEvent.change(limitInput, { target: { value: '' } });
+    fireEvent.submit(form);
+
+    expect(onSave).not.toHaveBeenCalled();
+    expect(limitInput).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText(/enter a valid card limit/i)).toBeInTheDocument();
+
+    fireEvent.change(limitInput, { target: { value: '-50' } });
+    fireEvent.submit(form);
+
+    expect(onSave).not.toHaveBeenCalled();
+    expect(limitInput).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText(/enter a valid card limit/i)).toBeInTheDocument();
+
+    fireEvent.change(limitInput, { target: { value: '2500' } });
+    fireEvent.change(closingInput, { target: { value: '10.5' } });
+    fireEvent.change(dueInput, { target: { value: '32' } });
+    fireEvent.submit(form);
+
+    expect(onSave).not.toHaveBeenCalled();
+    expect(closingInput).toHaveAttribute('aria-invalid', 'true');
+    expect(dueInput).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getAllByText(/must be between 1 and 31/i)).toHaveLength(2);
   });
 });

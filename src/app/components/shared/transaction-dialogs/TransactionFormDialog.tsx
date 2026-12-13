@@ -26,6 +26,7 @@ import { OptionSelect } from '@/components/shared/OptionSelect';
 import { DateField, type DateFieldValidationState } from '@/components/shared/DateField';
 import { InstallmentsField } from './InstallmentsField';
 import { RecurringField } from './RecurringField';
+import { MAX_INSTALLMENTS } from '@/data/installments';
 import { type TransactionDraft, type EditingTarget } from '@/data/transactions';
 import { useSettings } from '@/state/SettingsContext';
 import { logger } from '@/lib/logger';
@@ -55,7 +56,9 @@ export type TransactionFormDialogProps = {
 
 const NO_PAYMENT_METHOD = '__none__';
 
-type FormErrors = Partial<Record<'description' | 'value' | 'toValue' | 'date' | 'banks' | 'account' | 'type', string>>;
+type FormErrors = Partial<
+  Record<'description' | 'value' | 'toValue' | 'date' | 'banks' | 'account' | 'type' | 'installments', string>
+>;
 
 export function TransactionFormDialog({
   open,
@@ -172,7 +175,12 @@ export function TransactionFormDialog({
   }, [selectedAccount, settings.paymentMethods, getAllowedPaymentMethodIds]);
 
   const canUseInstallments = mode === 'expense' && isCreditCard(paymentMethodId);
-  const effectiveInstallments = canUseInstallments ? Number(installments) || 1 : 1;
+  const isInstallmentsValid =
+    typeof installments === 'number' &&
+    Number.isInteger(installments) &&
+    installments >= 1 &&
+    installments <= MAX_INSTALLMENTS;
+  const effectiveInstallments = canUseInstallments && !isRecurring && isInstallmentsValid ? installments : 1;
 
   const prevOpenRef = useRef(false);
   const prevEditingRef = useRef<EditingTarget | null>(null);
@@ -409,7 +417,15 @@ export function TransactionFormDialog({
     if (isCrossTransfer && (!toValue || !Number.isFinite(normalizedToValue) || normalizedToValue <= 0)) {
       nextErrors.toValue = t('transactions.errors.enterValue');
     }
-    if (effectiveInstallments > 1 && normalizedValue < effectiveInstallments * 0.01) {
+    if (canUseInstallments && !isRecurring && !isInstallmentsValid) {
+      nextErrors.installments = t('transactions.errors.invalidInstallments', { max: MAX_INSTALLMENTS });
+    }
+    if (
+      effectiveInstallments > 1 &&
+      Number.isFinite(normalizedValue) &&
+      normalizedValue > 0 &&
+      normalizedValue < effectiveInstallments * 0.01
+    ) {
       nextErrors.value = t('transactions.errors.valueTooSmall');
     }
     if (!date) {
@@ -586,7 +602,7 @@ export function TransactionFormDialog({
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="gap-0 overflow-hidden border-border bg-popover p-0 text-foreground shadow-2xl sm:max-w-2xl max-h-[calc(100dvh-2rem)] flex flex-col">
-          <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+          <form onSubmit={handleSubmit} noValidate className="flex flex-col flex-1 min-h-0 overflow-hidden">
             <DialogHeader className="border-b border-border p-6 pr-14 shrink-0">
               <DialogTitle>
                 {editing ? t('transactions.editTransaction') : t('transactions.addTransaction')}
@@ -725,17 +741,24 @@ export function TransactionFormDialog({
                           label={t('transactions.formOfPayment')}
                           value={paymentMethodId}
                           options={paymentOptions}
-                          onChange={setPaymentMethodId}
+                          onChange={val => {
+                            setPaymentMethodId(val);
+                            setErrors(prev => (prev.installments ? { ...prev, installments: undefined } : prev));
+                          }}
                         />
                         {canUseInstallments && !isRecurring && (
                           <InstallmentsField
                             value={installments}
-                            onChange={setInstallments}
+                            onChange={val => {
+                              setInstallments(val);
+                              setErrors(prev => (prev.installments ? { ...prev, installments: undefined } : prev));
+                            }}
                             totalValue={(() => {
                               const parsed = parseDecimalInput(value);
                               return Number.isFinite(parsed) && parsed > 0 ? dollarsToCents(parsed) : 0;
                             })()}
                             currency={currency}
+                            error={errors.installments}
                           />
                         )}
                       </>
@@ -746,7 +769,10 @@ export function TransactionFormDialog({
                         isRecurring={isRecurring}
                         onRecurringChange={checked => {
                           setIsRecurring(checked);
-                          if (checked) setInstallments(1);
+                          if (checked) {
+                            setInstallments(1);
+                            setErrors(prev => (prev.installments ? { ...prev, installments: undefined } : prev));
+                          }
                         }}
                         limitKind={recurringLimitKind}
                         onLimitKindChange={setRecurringLimitKind}
