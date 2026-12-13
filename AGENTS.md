@@ -48,7 +48,7 @@ src/
 
 | Component | Trigger / When to Use | Path |
 |---|---|---|
-| **`feature-implementation`** (Skill) | Default lifecycle for all code/behavior changes (plan -> implement -> verify -> mandatory subagent review; commit/push/PR only when requested) | [SKILL.md](.agents/skills/feature-implementation/SKILL.md) |
+| **`feature-implementation`** (Skill) | Default lifecycle for all code/behavior changes (plan -> implement -> verify -> scope-gated subagent review; commit/push/PR only when requested) | [SKILL.md](.agents/skills/feature-implementation/SKILL.md) |
 | **`pr-code-review`** (Skill) | Pre-merge / branch diff audit (correctness, security, DB, UI/a11y, tests, docs) | [SKILL.md](.agents/skills/pr-code-review/SKILL.md) |
 | **`commit-message-generator`** (Skill) | Conventional Commit messages passing Husky `commitlint` | [SKILL.md](.agents/skills/commit-message-generator/SKILL.md) |
 | **`pull-request-generator`** (Skill) | Standardized PR title & description from git log | [SKILL.md](.agents/skills/pull-request-generator/SKILL.md) |
@@ -83,7 +83,7 @@ Detailed rules live in `.agents/rules/*.md` and auto-load by context; keep these
 
 ## Feature & Bug-Fix Definition of Done (Code + Tests + Docs Protocol)
 
-Every code change—whether a new feature, enhancement, refactor, or bug fix—must follow [`.agents/skills/feature-implementation/SKILL.md`](.agents/skills/feature-implementation/SKILL.md) as the default procedure and treat **implementation, automated tests, documentation, and subagent code review** as a single atomic unit of work (deferring git commit, push, and PR creation until explicitly requested). A task is **not complete** until all four are synchronized:
+Every code change—whether a new feature, enhancement, refactor, or bug fix—must follow [`.agents/skills/feature-implementation/SKILL.md`](.agents/skills/feature-implementation/SKILL.md) as the default procedure and treat **implementation, automated tests, documentation, and scope-gated subagent code review** as a single atomic unit of work (deferring git commit, push, and PR creation until explicitly requested). A task is **not complete** until all four are synchronized:
 
 1. **Implementation & Verification**:
    - Implement the feature or fix adhering to domain, design system, and architectural rules.
@@ -100,8 +100,8 @@ Every code change—whether a new feature, enhancement, refactor, or bug fix—m
      - **[`docs/data-model.md`](docs/data-model.md)**: Update the ER diagram, table definitions, or index specifications whenever `src/db/schema.ts` or `src/db/client.ts` (`SCHEMA_DDL`) changes.
      - **[`docs/testing.md`](docs/testing.md)**: Update the test suite inventory and traceability tables whenever test files are added, renamed, or removed, or when test harness configurations change.
      - **[`README.md`](README.md) & [`AGENTS.md`](AGENTS.md)**: Update `Project Architecture` in `README.md` whenever represented files/directories change; update `Architecture & Code Structure` in `AGENTS.md` when top-level directories or architectural layers change.
-4. **Mandatory Subagent Code Review Loop**:
-   - After verification passes, run an independent `self` subagent (`Model: "inherit"`, role `PR Code Reviewer`) using [`.agents/skills/pr-code-review/SKILL.md`](.agents/skills/pr-code-review/SKILL.md) (max 3 rounds) on the working-tree diff (for local changes) or branch diff (when shipping).
+4. **Scope-Gated Subagent Code Review Loop**:
+   - After verification passes, run an independent `self` subagent (`Model: "inherit"`, role `PR Code Reviewer`) using [`.agents/skills/pr-code-review/SKILL.md`](.agents/skills/pr-code-review/SKILL.md) (max 3 rounds) immediately for Phase 1 planned work, changes touching high-risk layers (`src/db/`, `src/server/`, `src/app/data/`, `src/app/state/`, `electron/`), changes exceeding `> 3` code files or `> 120` changed lines (excluding `tests/`, `docs/`, and `src/app/i18n/locales/`), or explicit review requests. Small local tweaks defer review to a single consolidated pass before pushing a PR.
    - Fix all valid `Blocker`, `Major`, and `Minor` findings and re-verify before handoff.
 
 ---

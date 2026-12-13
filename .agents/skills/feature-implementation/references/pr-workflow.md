@@ -66,7 +66,7 @@ End-to-end shipping procedure for a single agent owning its feature branch and P
 
 ## Step 5 — Subagent Pre-Push Code Review Loop (Max 3 Rounds)
 
-> **Skip condition:** If Phase 2.4 already completed a local working-tree subagent review loop with `Approve` and no code edits were made between approval and committing (i.e., the committed tree matches the approved working tree), skip Step 5 without redundant re-review and proceed to Step 6.
+> **Skip condition:** Skip Step 5 **only** if Phase 2.4 actually ran, returned `Approve`, and zero edits were made between approval and committing (the committed tree matches the approved working tree). If Phase 2.4 was deferred (small local tweak) **or** any subsequent edits occurred after Phase 2.4 approval, Step 5 **must** run (full or incremental per Step 5.1) before pushing.
 
 Before pushing, run an independent code review via a `self` subagent (`Model: "inherit"`, role `PR Code Reviewer`):
 

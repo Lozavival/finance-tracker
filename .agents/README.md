@@ -41,25 +41,29 @@ flowchart TD
         direction TB
         Code["Implement Code + Tests + Living Docs (AGENTS.md Definition of Done)"]
         Verify["Verification Gate (npm run lint, build, targeted tests)"]
-        Review["Mandatory Subagent Code Review Loop (inherit model, max 3 rounds)"]
+        ReviewThreshold{"Meets local review threshold?"}
+        Review["Subagent Code Review Loop (inherit model, max 3 rounds)"]
         ReviewGate{"Verdict == Approve?"}
         Fix["Fix Blocker/Major/Minor + re-verify"]
         StopCap["Stop and report remaining findings"]
         ShipGate{"Ship / PR requested?"}
-        LocalHandoff["Hand back verified, reviewed local diff"]
+        LocalHandoff["Hand back verified local diff"]
 
         subgraph PRFlow["Phase 2.5: PR Workflow (references/pr-workflow.md)"]
             direction TB
             Branch["Branch safety check (create feat/fix branch off origin/develop; capture expected lease SHA if pushed)"]
             Commit["Stage and Commit (inline commit-message-generator for new commits; git commit --fixup for follow-ups)"]
+            PRReview["PR Code Review (if not already approved on exact tree)"]
             Squash["Autosquash fixups (if any) + verify HEAD^{tree} == pre_squash_tree"]
             Push["Safe Push (-u on first push, explicit --force-with-lease on existing PR)"]
             PR["Open / Update PR via gh (title and body drafted by flash subagent)"]
 
-            Branch --> Commit --> Squash --> Push --> PR
+            Branch --> Commit --> PRReview --> Squash --> Push --> PR
         end
 
-        Code --> Verify --> Review --> ReviewGate
+        Code --> Verify --> ReviewThreshold
+        ReviewThreshold -->|"Yes (Phase 1 / high-risk / >3 files or >120 lines)"| Review --> ReviewGate
+        ReviewThreshold -->|"No (small tweak: defer to PR)"| ShipGate
         ReviewGate -->|"Request Changes (rounds < 3)"| Fix --> Review
         ReviewGate -->|"Request Changes (rounds == 3)"| StopCap
         ReviewGate -->|"Approve"| ShipGate
@@ -99,9 +103,9 @@ flowchart TD
 
 | Goal | How to Invoke |
 |---|---|
-| **Start a new feature or behavior change** | Describe the change (runs `feature-implementation` Phase 1 plan & approval gate, then Phase 2.2–2.4 implement, verify & subagent review locally) |
+| **Start a new feature or behavior change** | Describe the change (runs `feature-implementation` Phase 1 plan & approval gate, then Phase 2.2–2.4 implement, verify & local subagent review) |
 | **Ship a feature or changes end-to-end** | `/feature-implementation <describe feature>` or ask to commit/push/open PR (runs full Phase 2.5 [`pr-workflow.md`](skills/feature-implementation/references/pr-workflow.md)) |
-| **Report manual testing feedback on an open PR** | Describe the fix on the PR branch (fast-tracks Phase 2 + incremental review; ships when requested) |
+| **Small local tweak / post-PR feedback** | Describe the fix (fast-tracks Phase 2.2–2.3; defers review to PR time unless high-risk or >3 code files / >120 lines; ships when requested) |
 | **Commit & open/update PR for already-implemented edits** | `/feature-implementation` noting changes are ready to ship (jumps to [`pr-workflow.md`](skills/feature-implementation/references/pr-workflow.md)) |
 | **Run a standalone pre-merge review** | `/pr-code-review` |
 | **Generate a Conventional Commit command** | `/commit-message-generator` |
