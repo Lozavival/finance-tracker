@@ -59,8 +59,14 @@ export function CardStatementsPanel({ accountId, statements }: CardStatementsPan
               );
               if (matching) setSelectedId(matching.id);
             }}
-            onPrev={() => setSelectedId(accountStatements[currentIndex + 1].id)}
-            onNext={() => setSelectedId(accountStatements[currentIndex - 1].id)}
+            onPrev={() => {
+              const prev = accountStatements[currentIndex + 1];
+              if (prev) setSelectedId(prev.id);
+            }}
+            onNext={() => {
+              const next = accountStatements[currentIndex - 1];
+              if (next) setSelectedId(next.id);
+            }}
             prevDisabled={currentIndex >= accountStatements.length - 1}
             nextDisabled={currentIndex <= 0}
             isMonthEnabled={(year, monthIndex) =>

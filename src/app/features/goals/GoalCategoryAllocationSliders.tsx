@@ -205,7 +205,11 @@ export function GoalCategoryAllocationSliders({
 
                   <div className="text-muted-foreground flex-shrink-0 text-right">
                     {isCurrencyMode ? (
-                      <span>{t('goals.approxPercentOfIncome', { percent: cat.percentage.toFixed(1) })}</span>
+                      <span>
+                        {t('goals.approxPercentOfIncome', {
+                          percent: (Number.isFinite(cat.percentage) ? cat.percentage : 0).toFixed(1),
+                        })}
+                      </span>
                     ) : (
                       <span>{t('goals.approxPerMonth', { amount: formatCurrency(monthlyEquivalent) })}</span>
                     )}

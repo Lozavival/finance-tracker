@@ -110,6 +110,14 @@ describe('Dates Engine', () => {
       expect(formatMonthYear(testDate, 'en-US')).toBe('March 2026');
       expect(formatFull(testDate, 'en-US')).toBe('Mar 15, 2026');
     });
+
+    it('returns empty string for Invalid Date instead of throwing', () => {
+      const invalid = new Date(Number.NaN);
+      expect(formatShort(invalid, 'en-US')).toBe('');
+      expect(formatRowDate(invalid, 'en-US')).toBe('');
+      expect(formatMonthYear(invalid, 'en-US')).toBe('');
+      expect(formatFull(invalid, 'en-US')).toBe('');
+    });
   });
 
   describe('resolveUpcomingHorizon', () => {

@@ -88,7 +88,7 @@ export function GoalCategoryDialog({
     }
 
     const numericPct = typeof percentage === 'number' ? percentage : parseFloat(String(percentage)) || 0;
-    if (numericPct < 0 || numericPct > 100) {
+    if (!Number.isFinite(numericPct) || numericPct < 0 || numericPct > 100) {
       goalDialogLogger.warn('Goal category submission rejected: invalid percentage', { numericPct });
       setError(t('goals.errors.percentageRange'));
       return;

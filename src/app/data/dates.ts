@@ -60,20 +60,31 @@ export function addMonthsClamped(date: Date, months: number): Date {
   return d;
 }
 
+function formatDateSafe(date: Date, locale: string, options: Intl.DateTimeFormatOptions): string {
+  if (!(date instanceof Date) || Number.isNaN(date.getTime())) {
+    return '';
+  }
+  try {
+    return new Intl.DateTimeFormat(locale, options).format(date);
+  } catch {
+    return '';
+  }
+}
+
 export function formatShort(date: Date, locale = 'en-US'): string {
-  return new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(date);
+  return formatDateSafe(date, locale, { month: 'short', day: 'numeric' });
 }
 
 export function formatRowDate(date: Date, locale = 'en-US'): string {
-  return new Intl.DateTimeFormat(locale, { weekday: 'short', month: 'short', day: 'numeric' }).format(date);
+  return formatDateSafe(date, locale, { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
 export function formatMonthYear(date: Date, locale = 'en-US'): string {
-  return new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(date);
+  return formatDateSafe(date, locale, { month: 'long', year: 'numeric' });
 }
 
 export function formatFull(date: Date, locale = 'en-US'): string {
-  return new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', year: 'numeric' }).format(date);
+  return formatDateSafe(date, locale, { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
 export type UpcomingPeriodType =

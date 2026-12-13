@@ -25,7 +25,7 @@ import { DirectionToggle, DialogMode } from './DirectionToggle';
 import { OptionSelect } from '@/components/shared/OptionSelect';
 import { DateField, type DateFieldValidationState } from '@/components/shared/DateField';
 import { InstallmentsField } from './InstallmentsField';
-import { RecurringField } from './RecurringField';
+import { RecurringField, MAX_RECURRING_MONTHS } from './RecurringField';
 import { MAX_INSTALLMENTS } from '@/data/installments';
 import { type TransactionDraft, type EditingTarget } from '@/data/transactions';
 import { useSettings } from '@/state/SettingsContext';
@@ -57,7 +57,10 @@ export type TransactionFormDialogProps = {
 const NO_PAYMENT_METHOD = '__none__';
 
 type FormErrors = Partial<
-  Record<'description' | 'value' | 'toValue' | 'date' | 'banks' | 'account' | 'type' | 'installments', string>
+  Record<
+    'description' | 'value' | 'toValue' | 'date' | 'banks' | 'account' | 'type' | 'installments' | 'recurringCount',
+    string
+  >
 >;
 
 export function TransactionFormDialog({
@@ -257,6 +260,7 @@ export function TransactionFormDialog({
       setIsRecurring(false);
     } else if (editing.kind === 'installments') {
       const first = editing.series[0];
+      if (!first) return;
       setMode('expense');
       setDescription(first.description);
       const totalCents = editing.series.reduce((sum, tx) => sum + tx.value, 0);
@@ -275,6 +279,7 @@ export function TransactionFormDialog({
       setToCurrency(getAccountCurrencies(findAccount(secondAcc))[0] || 'USD');
     } else if (editing.kind === 'recurring') {
       const first = editing.series[0];
+      if (!first) return;
       setMode(first.direction);
       setDescription(first.description);
       setValue(String(centsToDollars(first.value)));
@@ -411,14 +416,33 @@ export function TransactionFormDialog({
     if (mode !== 'transfer' && !normalizedDescription) {
       nextErrors.description = t('transactions.errors.enterDescription');
     }
-    if (!value || !Number.isFinite(normalizedValue) || normalizedValue <= 0) {
+    if (
+      !value ||
+      !Number.isFinite(normalizedValue) ||
+      normalizedValue <= 0 ||
+      !Number.isSafeInteger(dollarsToCents(normalizedValue))
+    ) {
       nextErrors.value = t('transactions.errors.enterValue');
     }
-    if (isCrossTransfer && (!toValue || !Number.isFinite(normalizedToValue) || normalizedToValue <= 0)) {
+    if (
+      isCrossTransfer &&
+      (!toValue ||
+        !Number.isFinite(normalizedToValue) ||
+        normalizedToValue <= 0 ||
+        !Number.isSafeInteger(dollarsToCents(normalizedToValue)))
+    ) {
       nextErrors.toValue = t('transactions.errors.enterValue');
     }
     if (canUseInstallments && !isRecurring && !isInstallmentsValid) {
       nextErrors.installments = t('transactions.errors.invalidInstallments', { max: MAX_INSTALLMENTS });
+    }
+    const isRecurringCountValid =
+      typeof recurringCount === 'number' &&
+      Number.isInteger(recurringCount) &&
+      recurringCount >= 1 &&
+      recurringCount <= MAX_RECURRING_MONTHS;
+    if (mode !== 'transfer' && isRecurring && recurringLimitKind === 'count' && !isRecurringCountValid) {
+      nextErrors.recurringCount = t('transactions.errors.invalidRecurringCount', { max: MAX_RECURRING_MONTHS });
     }
     if (
       effectiveInstallments > 1 &&
@@ -772,12 +796,23 @@ export function TransactionFormDialog({
                           if (checked) {
                             setInstallments(1);
                             setErrors(prev => (prev.installments ? { ...prev, installments: undefined } : prev));
+                          } else {
+                            setErrors(prev => (prev.recurringCount ? { ...prev, recurringCount: undefined } : prev));
                           }
                         }}
                         limitKind={recurringLimitKind}
-                        onLimitKindChange={setRecurringLimitKind}
+                        onLimitKindChange={kind => {
+                          setRecurringLimitKind(kind);
+                          if (kind === 'infinite') {
+                            setErrors(prev => (prev.recurringCount ? { ...prev, recurringCount: undefined } : prev));
+                          }
+                        }}
                         count={recurringCount}
-                        onCountChange={setRecurringCount}
+                        onCountChange={val => {
+                          setRecurringCount(val);
+                          setErrors(prev => (prev.recurringCount ? { ...prev, recurringCount: undefined } : prev));
+                        }}
+                        error={errors.recurringCount}
                       />
                     )}
                   </>

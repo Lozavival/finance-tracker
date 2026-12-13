@@ -74,7 +74,8 @@ export function calculateMonthlyBudget(
 
   // Base for computing category targets (in cents):
   // Use expected reference monthly income if configured; fallback to actual income if 0
-  const budgetBase = goalsConfig.referenceMonthlyIncome > 0 ? goalsConfig.referenceMonthlyIncome : actualIncome;
+  const refIncome = Number.isFinite(goalsConfig.referenceMonthlyIncome) ? goalsConfig.referenceMonthlyIncome : 0;
+  const budgetBase = refIncome > 0 ? Math.round(refIncome) : actualIncome;
 
   // Map transactions to categories
   const categoryTransactionsMap = new Map<string, Transaction[]>();
@@ -118,17 +119,26 @@ export function calculateMonthlyBudget(
   }
 
   // Allocate category budgets in integer cents; use largest-remainder allocation when percentages total 100%
+  const safeBudgetBase = Number.isFinite(budgetBase) && budgetBase > 0 ? Math.round(budgetBase) : 0;
   const totalPct = goalsConfig.categories.reduce((sum, c) => sum + c.percentage, 0);
-  const rawBudgets = goalsConfig.categories.map(cat => (budgetBase * cat.percentage) / 100);
+  const rawBudgets = goalsConfig.categories.map(cat => (safeBudgetBase * cat.percentage) / 100);
   const allocatedBudgets = rawBudgets.map(val => Math.floor(val));
   if (Math.abs(totalPct - 100) < 1e-6 && goalsConfig.categories.length > 0) {
-    const remainder = budgetBase - allocatedBudgets.reduce((sum, b) => sum + b, 0);
+    const remainder = safeBudgetBase - allocatedBudgets.reduce((sum, b) => sum + b, 0);
     if (remainder > 0) {
       const byFraction = rawBudgets
         .map((val, idx) => ({ idx, frac: val - Math.floor(val) }))
         .sort((a, b) => b.frac - a.frac || a.idx - b.idx);
-      for (let i = 0; i < remainder; i++) {
-        allocatedBudgets[byFraction[i % byFraction.length].idx] += 1;
+      const len = byFraction.length;
+      const baseAdd = Math.floor(remainder / len);
+      const extra = remainder % len;
+      if (baseAdd > 0) {
+        for (let i = 0; i < len; i++) {
+          allocatedBudgets[byFraction[i].idx] += baseAdd;
+        }
+      }
+      for (let i = 0; i < extra; i++) {
+        allocatedBudgets[byFraction[i].idx] += 1;
       }
     }
   } else {

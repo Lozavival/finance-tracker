@@ -3,6 +3,7 @@ import {
   buildRecurringTransactions,
   findRecurringSeries,
   formatRecurringLabel,
+  MAX_RECURRING_COUNT,
   RECURRING_PROJECTION_MONTHS,
   type RecurringRule,
 } from '@/data/recurring';
@@ -90,6 +91,23 @@ describe('Recurring Rules Engine', () => {
       expect(toLocalDateString(txs[2].date)).toBe('2026-03-31');
       expect(toLocalDateString(txs[3].date)).toBe('2026-04-30'); // Apr clamped
     });
+
+    it('caps huge or non-finite count limits at MAX_RECURRING_COUNT', () => {
+      const hugeRule: RecurringRule = {
+        ...baseRule,
+        limit: { kind: 'count', count: 10_000_000 },
+      };
+      const hugeTxs = buildRecurringTransactions(hugeRule, i => `tx-huge-${i}`);
+      expect(hugeTxs).toHaveLength(MAX_RECURRING_COUNT);
+      expect(hugeTxs[0].recurring?.total).toBe(MAX_RECURRING_COUNT);
+
+      const nanRule: RecurringRule = {
+        ...baseRule,
+        limit: { kind: 'count', count: Number.NaN },
+      };
+      const nanTxs = buildRecurringTransactions(nanRule, i => `tx-nan-${i}`);
+      expect(nanTxs).toHaveLength(1);
+    });
   });
 
   describe('findRecurringSeries', () => {
@@ -135,6 +153,12 @@ describe('Recurring Rules Engine', () => {
         accountId: 'acc-1',
       };
       expect(findRecurringSeries(txs, nonRecurringTx)).toBeNull();
+
+      const missingRuleTx: Transaction = {
+        ...txs[0],
+        recurring: { ruleId: 'rule-missing', iteration: 1, frequency: 'monthly' },
+      };
+      expect(findRecurringSeries(txs, missingRuleTx)).toBeNull();
     });
   });
 

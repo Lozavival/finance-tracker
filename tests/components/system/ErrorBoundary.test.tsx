@@ -6,8 +6,11 @@ import { ErrorFallback } from '@/components/shared/ErrorFallback';
 import { NotificationsProvider } from '@/state/NotificationsContext';
 import { I18nProvider } from '@/i18n';
 
-function ThrowingComponent({ shouldThrow }: { shouldThrow: boolean }) {
+function ThrowingComponent({ shouldThrow, falsy }: { shouldThrow: boolean; falsy?: boolean }) {
   if (shouldThrow) {
+    if (falsy) {
+      throw '';
+    }
     throw new Error('Explosive test error!');
   }
   return <div>Component rendered safely</div>;
@@ -42,6 +45,17 @@ describe('ErrorBoundary & ErrorFallback Component', () => {
 
     expect(screen.getByText('Something went wrong')).toBeInTheDocument();
     expect(screen.getByText('Explosive test error!')).toBeInTheDocument();
+  });
+
+  it('renders fallback even when a falsy value is thrown', () => {
+    render(
+      <ErrorBoundary>
+        <ThrowingComponent shouldThrow={true} falsy={true} />
+      </ErrorBoundary>,
+    );
+
+    expect(screen.getByText('Something went wrong')).toBeInTheDocument();
+    expect(screen.getByText('Unknown application error')).toBeInTheDocument();
   });
 
   it('renders custom ErrorFallback with action buttons', () => {

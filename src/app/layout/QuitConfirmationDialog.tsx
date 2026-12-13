@@ -10,6 +10,9 @@ import {
   AlertDialogTitle,
 } from '@/components/primitives/alert-dialog';
 import { useI18n } from '@/i18n';
+import { logger } from '@/lib/logger';
+
+const quitDialogLogger = logger.child('QuitConfirmationDialog');
 
 export function QuitConfirmationDialog() {
   const { t } = useI18n();
@@ -33,7 +36,7 @@ export function QuitConfirmationDialog() {
 
   const handleConfirmQuit = () => {
     setOpen(false);
-    void window.electronAPI?.quitApp?.();
+    void window.electronAPI?.quitApp?.()?.catch(err => quitDialogLogger.warn('Failed to quit app:', err));
   };
 
   return (

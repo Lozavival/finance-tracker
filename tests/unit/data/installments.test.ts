@@ -124,6 +124,12 @@ describe('Installments Domain Engine', () => {
 
       const notFound = findInstallmentSeries(txs, txs[2]);
       expect(notFound).toBeNull();
+
+      const missingGroupTx: Transaction = {
+        ...txs[0],
+        installment: { groupId: 'missing-group', number: 1, total: 2 },
+      };
+      expect(findInstallmentSeries(txs, missingGroupTx)).toBeNull();
     });
   });
 

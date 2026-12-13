@@ -257,19 +257,21 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       }
 
       syncDebounceTimerRef.current = setTimeout(async () => {
-        notify.error('notifications.ops.syncFailed', { id: 'sync-error', log: false });
-
-        const now = Date.now();
-        // Circuit breaker: skip if already resyncing or resynced in last 10 seconds
-        if (isResyncingRef.current || now - lastResyncTimestampRef.current < 10000) {
-          notifLogger.warn('Skipping redundant resync due to circuit breaker');
-          return;
-        }
-
-        isResyncingRef.current = true;
-        lastResyncTimestampRef.current = now;
-
+        let acquiredResync = false;
         try {
+          notify.error('notifications.ops.syncFailed', { id: 'sync-error', log: false });
+
+          const now = Date.now();
+          // Circuit breaker: skip if already resyncing or resynced in last 10 seconds
+          if (isResyncingRef.current || now - lastResyncTimestampRef.current < 10000) {
+            notifLogger.warn('Skipping redundant resync due to circuit breaker');
+            return;
+          }
+
+          isResyncingRef.current = true;
+          acquiredResync = true;
+          lastResyncTimestampRef.current = now;
+
           const promises = Array.from(resyncCallbacksRef.current).map(fn => fn());
           const results = await Promise.allSettled(promises);
           const hasFailure = results.some(r => r.status === 'rejected');
@@ -287,8 +289,12 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
               },
             });
           }
+        } catch (err) {
+          notifLogger.error('Unexpected error during sync error resync timer:', err);
         } finally {
-          isResyncingRef.current = false;
+          if (acquiredResync) {
+            isResyncingRef.current = false;
+          }
         }
       }, 800);
     },

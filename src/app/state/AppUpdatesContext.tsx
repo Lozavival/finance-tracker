@@ -114,7 +114,9 @@ export function AppUpdatesProvider({
     saveStoredUpdatePreferences({ includePrereleases: next });
 
     if (typeof window !== 'undefined' && window.electronAPI?.isElectron) {
-      void window.electronAPI.setDesktopPreference?.('includePrereleases', next);
+      void window.electronAPI
+        .setDesktopPreference?.('includePrereleases', next)
+        ?.catch(err => updatesContextLogger.warn('Failed to persist includePrereleases desktop preference:', err));
     }
   }, []);
 

@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import { Minus, Square, Copy, X } from 'lucide-react';
 import { Button } from '@/components/primitives/button';
 import { useI18n } from '@/i18n';
+import { logger } from '@/lib/logger';
+
+const windowControlsLogger = logger.child('WindowControls');
 
 export function WindowControls() {
   const { t } = useI18n();
@@ -54,7 +57,11 @@ export function WindowControls() {
         title={t('nav.minimizeWindow')}
         aria-label={t('nav.minimizeWindow')}
         className="size-8 rounded-md bg-transparent hover:bg-foreground/5 hover:border hover:border-border text-muted-foreground hover:text-foreground transition-all shrink-0 app-no-drag"
-        onClick={() => void window.electronAPI?.minimize()}
+        onClick={() =>
+          void window.electronAPI
+            ?.minimize()
+            ?.catch(err => windowControlsLogger.warn('Failed to minimize window:', err))
+        }
         style={noDragStyle}
       >
         <Minus className="size-3.5" />
@@ -67,7 +74,11 @@ export function WindowControls() {
         title={isMaximized ? t('nav.restoreWindow') : t('nav.maximizeWindow')}
         aria-label={isMaximized ? t('nav.restoreWindow') : t('nav.maximizeWindow')}
         className="size-8 rounded-md bg-transparent hover:bg-foreground/5 hover:border hover:border-border text-muted-foreground hover:text-foreground transition-all shrink-0 app-no-drag"
-        onClick={() => void window.electronAPI?.maximize()}
+        onClick={() =>
+          void window.electronAPI
+            ?.maximize()
+            ?.catch(err => windowControlsLogger.warn('Failed to maximize window:', err))
+        }
         style={noDragStyle}
       >
         {isMaximized ? <Copy className="size-3" /> : <Square className="size-3" />}
@@ -80,7 +91,9 @@ export function WindowControls() {
         title={t('nav.closeWindow')}
         aria-label={t('nav.closeWindow')}
         className="size-8 rounded-md bg-transparent hover:bg-destructive/20 hover:border hover:border-destructive/40 text-muted-foreground hover:text-destructive transition-all shrink-0 app-no-drag"
-        onClick={() => void window.electronAPI?.close()}
+        onClick={() =>
+          void window.electronAPI?.close()?.catch(err => windowControlsLogger.warn('Failed to close window:', err))
+        }
         style={noDragStyle}
       >
         <X className="size-3.5" />

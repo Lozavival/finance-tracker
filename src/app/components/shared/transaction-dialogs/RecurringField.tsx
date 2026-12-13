@@ -6,6 +6,8 @@ import { Button } from '@/components/primitives/button';
 import { cn } from '@/lib/utils';
 import { useI18n } from '@/i18n';
 
+export const MAX_RECURRING_MONTHS = 48;
+
 export type RecurringFieldProps = {
   isRecurring: boolean;
   onRecurringChange: (recurring: boolean) => void;
@@ -13,6 +15,7 @@ export type RecurringFieldProps = {
   onLimitKindChange: (kind: 'infinite' | 'count') => void;
   count: number | '';
   onCountChange: (count: number | '') => void;
+  error?: string;
 };
 
 export function RecurringField({
@@ -22,6 +25,7 @@ export function RecurringField({
   onLimitKindChange,
   count,
   onCountChange,
+  error,
 }: RecurringFieldProps) {
   const { t } = useI18n();
 
@@ -85,14 +89,23 @@ export function RecurringField({
               <Input
                 id="recurring-count"
                 type="number"
-                min="1"
-                max="48"
+                min={1}
+                max={MAX_RECURRING_MONTHS}
+                step={1}
                 value={count}
-                onChange={e =>
-                  onCountChange(e.target.value === '' ? '' : Math.max(1, parseInt(e.target.value, 10) || 1))
-                }
+                onChange={e => {
+                  const raw = e.target.value;
+                  if (raw === '') {
+                    onCountChange('');
+                    return;
+                  }
+                  const val = Number(raw);
+                  if (Number.isFinite(val)) onCountChange(val);
+                }}
+                aria-invalid={Boolean(error)}
                 className="h-8 border-border bg-foreground/5 text-foreground"
               />
+              {error && <div className="text-destructive text-sm">{error}</div>}
             </div>
           )}
         </div>

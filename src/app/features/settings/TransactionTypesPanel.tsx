@@ -72,7 +72,7 @@ export function TransactionTypesPanel({ transactions, onTransactionsChange }: Tr
 
     // Update goals typeMappings if direction is expense
     if (saved.direction === 'expense') {
-      const nextMappings = { ...settings.goals.typeMappings };
+      const nextMappings = { ...(settings.goals?.typeMappings ?? {}) };
       if (linkedGoalId) {
         nextMappings[saved.id] = linkedGoalId;
       } else {
@@ -81,8 +81,8 @@ export function TransactionTypesPanel({ transactions, onTransactionsChange }: Tr
       void dispatch({ type: 'goals/updateTypeMappings', payload: { mappings: nextMappings } });
     } else {
       // Clear mapping if converted to income
-      if (settings.goals.typeMappings[saved.id]) {
-        const nextMappings = { ...settings.goals.typeMappings };
+      if (settings.goals?.typeMappings?.[saved.id]) {
+        const nextMappings = { ...(settings.goals?.typeMappings ?? {}) };
         delete nextMappings[saved.id];
         void dispatch({ type: 'goals/updateTypeMappings', payload: { mappings: nextMappings } });
       }

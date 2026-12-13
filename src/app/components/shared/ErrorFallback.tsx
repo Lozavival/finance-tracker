@@ -16,9 +16,11 @@ export function ErrorFallback({ error, resetErrorBoundary }: ErrorFallbackProps)
 
   const handleCopyLogs = async () => {
     try {
+      const errorName = error?.name || 'Error';
+      const errorMessage = error?.message || 'Unknown application error';
       const diagnosticBundle = [
-        `Error: ${error.name}: ${error.message}`,
-        error.stack ? `Stack:\n${error.stack}` : '',
+        `Error: ${errorName}: ${errorMessage}`,
+        error?.stack ? `Stack:\n${error.stack}` : '',
         '',
         logger.exportLogs(),
       ].join('\n');
@@ -56,7 +58,7 @@ export function ErrorFallback({ error, resetErrorBoundary }: ErrorFallbackProps)
 
         <CardContent className="pt-2 space-y-3">
           <div className="p-3 rounded-lg bg-foreground/5 border border-border/40 font-mono text-xs text-muted-foreground break-words max-h-32 overflow-y-auto">
-            {error.message || 'Unknown application error'}
+            {error?.message || 'Unknown application error'}
           </div>
           <div className="flex justify-center gap-2">
             <Button

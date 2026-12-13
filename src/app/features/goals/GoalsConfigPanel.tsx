@@ -79,7 +79,10 @@ export function GoalsConfigPanel({
 
   const numericReferenceIncome = useMemo(() => {
     const parsed = parseFloat(referenceIncomeInput);
-    return isNaN(parsed) || parsed < 0 ? 0 : parsed;
+    if (!Number.isFinite(parsed) || parsed < 0 || !Number.isSafeInteger(dollarsToCents(parsed))) {
+      return 0;
+    }
+    return parsed;
   }, [referenceIncomeInput]);
 
   // Total allocated percentage
@@ -105,7 +108,8 @@ export function GoalsConfigPanel({
   }
 
   function handleCategoryInputChange(categoryId: string, valueStr: string) {
-    const val = valueStr === '' ? 0 : parseFloat(valueStr) || 0;
+    const parsed = valueStr === '' ? 0 : parseFloat(valueStr);
+    const val = Number.isFinite(parsed) ? parsed : 0;
     const clamped = Math.max(0, Math.min(100, val));
     setLocalCategories(prev => prev.map(c => (c.id === categoryId ? { ...c, percentage: clamped } : c)));
   }
@@ -117,7 +121,8 @@ export function GoalsConfigPanel({
   }
 
   function handleCategoryDollarInputChange(categoryId: string, valueStr: string) {
-    const val = valueStr === '' ? 0 : parseFloat(valueStr) || 0;
+    const parsed = valueStr === '' ? 0 : parseFloat(valueStr);
+    const val = Number.isFinite(parsed) ? parsed : 0;
     const computedPct = numericReferenceIncome > 0 ? (val / numericReferenceIncome) * 100 : 0;
     const clamped = Math.max(0, Math.min(100, Number(computedPct.toFixed(2))));
     setLocalCategories(prev => prev.map(c => (c.id === categoryId ? { ...c, percentage: clamped } : c)));

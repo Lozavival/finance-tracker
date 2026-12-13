@@ -35,9 +35,10 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   }
 
   override render(): ReactNode {
-    if (this.state.hasError && this.state.error) {
+    if (this.state.hasError) {
+      const safeError = this.state.error ?? new Error('Unknown application error');
       if (typeof this.props.fallback === 'function') {
-        return this.props.fallback(this.state.error, this.reset);
+        return this.props.fallback(safeError, this.reset);
       }
       if (this.props.fallback) {
         return this.props.fallback;
@@ -45,7 +46,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       return (
         <div className="p-8 text-center space-y-4">
           <h2 className="text-xl font-semibold text-foreground">Something went wrong</h2>
-          <p className="text-sm text-muted-foreground">{this.state.error.message}</p>
+          <p className="text-sm text-muted-foreground">{safeError.message || 'Unknown application error'}</p>
           <button
             type="button"
             onClick={this.reset}

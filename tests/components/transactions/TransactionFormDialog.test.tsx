@@ -449,4 +449,64 @@ describe('TransactionFormDialog Component', () => {
     expect(draft.kind).toBe('installments');
     expect(draft.count).toBe(3);
   });
+
+  it('validates fixed-count recurring months (1-48) and huge overflow values without crashing', () => {
+    const onSave = vi.fn();
+
+    renderWithProviders(
+      <TransactionFormDialog
+        open={true}
+        editing={null}
+        defaultDate={defaultDate}
+        defaultAccount="test-checking"
+        onOpenChange={vi.fn()}
+        onSave={onSave}
+      />,
+      { initialSettings },
+    );
+
+    const form = screen.getByRole('button', { name: /^add transaction$/i }).closest('form')!;
+    fireEvent.change(screen.getByLabelText(/description/i), { target: { value: 'Gym' } });
+
+    const valueInput = document.getElementById('transaction-value') as HTMLInputElement;
+    fireEvent.change(valueInput, { target: { value: `1${'0'.repeat(308)}` } });
+    fireEvent.submit(form);
+    expect(onSave).not.toHaveBeenCalled();
+    expect(valueInput).toHaveAttribute('aria-invalid', 'true');
+
+    fireEvent.change(valueInput, { target: { value: '50.00' } });
+    fireEvent.click(screen.getByRole('switch', { name: /repeat monthly/i }));
+    fireEvent.click(screen.getByRole('button', { name: /limited/i }));
+
+    const recurringInput = document.getElementById('recurring-count') as HTMLInputElement;
+    for (const invalidCount of ['0', '-1', '', '49', '10000000']) {
+      fireEvent.change(recurringInput, { target: { value: invalidCount } });
+      fireEvent.submit(form);
+      expect(onSave).not.toHaveBeenCalled();
+      expect(recurringInput).toHaveAttribute('aria-invalid', 'true');
+      expect(screen.getByText(/whole number of months between 1 and 48/i)).toBeInTheDocument();
+    }
+
+    fireEvent.change(recurringInput, { target: { value: '12' } });
+    fireEvent.submit(form);
+    expect(onSave).toHaveBeenCalledTimes(1);
+    const draft = onSave.mock.calls[0][0];
+    expect(draft.kind).toBe('recurring');
+    expect(draft.limit).toEqual({ kind: 'count', count: 12 });
+  });
+
+  it('does not crash when opened with an empty editing.series array', () => {
+    expect(() =>
+      renderWithProviders(
+        <TransactionFormDialog
+          open={true}
+          editing={{ kind: 'installments', series: [] }}
+          defaultDate={defaultDate}
+          onOpenChange={vi.fn()}
+          onSave={vi.fn()}
+        />,
+        { initialSettings },
+      ),
+    ).not.toThrow();
+  });
 });

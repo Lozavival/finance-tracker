@@ -49,6 +49,7 @@ export function buildInstallments(
 export function findInstallmentSeries(transactions: Transaction[], tx: Transaction): Transaction[] | null {
   if (!tx.installment) return null;
   const series = transactions.filter(t => t.installment?.groupId === tx.installment!.groupId);
+  if (series.length === 0) return null;
   // Sort by installment number
   return series.sort((a, b) => a.installment!.number - b.installment!.number);
 }

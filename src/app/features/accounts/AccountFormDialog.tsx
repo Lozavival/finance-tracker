@@ -325,18 +325,20 @@ export function AccountFormDialog({
     const openingBalances: Partial<Record<SupportedCurrency, number>> = {};
     if (currencies.includes('BRL')) {
       const numBRL = parseDecimalInput(openingBalanceBRL);
-      if (!Number.isFinite(numBRL)) {
+      const centsBRL = Number.isFinite(numBRL) ? dollarsToCents(numBRL) : NaN;
+      if (!Number.isFinite(numBRL) || !Number.isSafeInteger(centsBRL)) {
         nextErrors.openingBalanceBRL = t('accounts.errors.validOpeningBalance');
       } else {
-        openingBalances.BRL = dollarsToCents(numBRL);
+        openingBalances.BRL = centsBRL;
       }
     }
     if (currencies.includes('USD')) {
       const numUSD = parseDecimalInput(openingBalanceUSD);
-      if (!Number.isFinite(numUSD)) {
+      const centsUSD = Number.isFinite(numUSD) ? dollarsToCents(numUSD) : NaN;
+      if (!Number.isFinite(numUSD) || !Number.isSafeInteger(centsUSD)) {
         nextErrors.openingBalanceUSD = t('accounts.errors.validOpeningBalance');
       } else {
-        openingBalances.USD = dollarsToCents(numUSD);
+        openingBalances.USD = centsUSD;
       }
     }
 
@@ -357,7 +359,8 @@ export function AccountFormDialog({
         nextErrors.cardName = t('accounts.errors.cardNameRequired');
       }
       const numLimit = parseDecimalInput(cardValues.limit);
-      if (!cardValues.limit.trim() || !Number.isFinite(numLimit) || numLimit < 0) {
+      const limitCents = Number.isFinite(numLimit) ? dollarsToCents(numLimit) : NaN;
+      if (!cardValues.limit.trim() || !Number.isFinite(numLimit) || numLimit < 0 || !Number.isSafeInteger(limitCents)) {
         nextErrors.cardLimit = t('accounts.errors.validCardLimit');
       }
       const closing = Number(cardValues.closingDay);

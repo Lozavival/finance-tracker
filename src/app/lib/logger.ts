@@ -125,7 +125,7 @@ function safeSerialize(val: unknown, depth = 0, seen = new WeakSet()): unknown {
     };
   }
 
-  if (val instanceof Date) return val.toISOString();
+  if (val instanceof Date) return Number.isNaN(val.getTime()) ? 'Invalid Date' : val.toISOString();
 
   if (typeof val === 'object') {
     if (depth > 3) return '[Max Depth]';

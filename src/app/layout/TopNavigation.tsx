@@ -4,6 +4,9 @@ import { useTheme } from 'next-themes';
 import { Button } from '@/components/primitives/button';
 import { useI18n } from '@/i18n';
 import { useBreakpoint } from '@/lib/useMediaQuery';
+import { logger } from '@/lib/logger';
+
+const topNavLogger = logger.child('TopNavigation');
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -31,7 +34,7 @@ export function TopNavigation() {
 
   const handleHeaderDoubleClick = (e: React.MouseEvent<HTMLElement>) => {
     if (e.target === e.currentTarget || (e.target as HTMLElement).classList.contains('app-drag-region')) {
-      void window.electronAPI?.maximize();
+      void window.electronAPI?.maximize()?.catch(err => topNavLogger.warn('Failed to toggle maximize:', err));
     }
   };
 

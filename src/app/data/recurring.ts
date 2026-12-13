@@ -7,6 +7,7 @@ import { logger } from '../lib/logger';
 const recurringLogger = logger.child('Recurring');
 
 export const RECURRING_PROJECTION_MONTHS = 24;
+export const MAX_RECURRING_COUNT = 600;
 
 export type RecurrenceFrequency = 'monthly';
 
@@ -46,7 +47,8 @@ export function buildRecurringTransactions(
   generateId: (index: number) => string,
   horizonMonths = RECURRING_PROJECTION_MONTHS,
 ): Transaction[] {
-  const count = rule.limit.kind === 'count' ? Math.max(1, rule.limit.count) : horizonMonths;
+  const rawCount = rule.limit.kind === 'count' ? rule.limit.count : horizonMonths;
+  const count = Number.isFinite(rawCount) ? Math.min(MAX_RECURRING_COUNT, Math.max(1, Math.trunc(rawCount))) : 1;
   const transactions: Transaction[] = [];
 
   for (let i = 0; i < count; i++) {
@@ -70,7 +72,7 @@ export function buildRecurringTransactions(
       recurring: {
         ruleId: rule.id,
         iteration: i + 1,
-        total: rule.limit.kind === 'count' ? rule.limit.count : undefined,
+        total: rule.limit.kind === 'count' ? count : undefined,
         frequency: rule.frequency,
       },
     });
@@ -89,6 +91,7 @@ export function buildRecurringTransactions(
 export function findRecurringSeries(transactions: Transaction[], tx: Transaction): Transaction[] | null {
   if (!tx.recurring) return null;
   const series = transactions.filter(t => t.recurring?.ruleId === tx.recurring!.ruleId);
+  if (series.length === 0) return null;
   return series.sort((a, b) => a.date.getTime() - b.date.getTime());
 }
 

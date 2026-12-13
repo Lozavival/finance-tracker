@@ -193,5 +193,28 @@ describe('Goals & Budget Engine', () => {
     expect(formatPercent(50, 0)).toBe('50%');
     expect(formatPercent(12.3456, 1)).toBe('12.3%');
   });
+
+  it('distributes large remainder in constant time and guards non-finite budgetBase', () => {
+    const near100Config: GoalsConfig = {
+      ...sampleGoalsConfig,
+      referenceMonthlyIncome: 1e13, // huge cents value
+      categories: [
+        { id: 'a', name: 'A', percentage: 33.3333333, color: 'cyan', icon: 'Target' },
+        { id: 'b', name: 'B', percentage: 33.3333333, color: 'emerald', icon: 'Target' },
+        { id: 'c', name: 'C', percentage: 33.3333333, color: 'amber', icon: 'Target' },
+      ],
+    };
+
+    const budget = calculateMonthlyBudget([], near100Config, parseLocalDate('2026-03-15'), 'USD');
+    const totalAllocated = budget.categories.reduce((sum, c) => sum + c.budgeted, 0);
+    expect(totalAllocated).toBe(1e13);
+
+    const infiniteConfig: GoalsConfig = {
+      ...sampleGoalsConfig,
+      referenceMonthlyIncome: Number.POSITIVE_INFINITY,
+    };
+    const infBudget = calculateMonthlyBudget([], infiniteConfig, parseLocalDate('2026-03-15'), 'USD');
+    expect(infBudget.budgetBase).toBe(0);
+  });
 });
 

@@ -134,6 +134,15 @@ describe('Client Logger & Diagnostic Engine', () => {
       expect(last.message).toContain('expensiveOperation finished in');
       expect(last.level).toBe('debug');
     });
+
+    it('serializes Invalid Date safely without throwing RangeError', () => {
+      logger.clearLogs();
+      logger.setLevel('info');
+      expect(() => logger.info('Bad date payload', { direct: new Date('invalid'), nested: [new Date(NaN)] })).not.toThrow();
+
+      const logs = logger.getRecentLogs();
+      expect(logs[logs.length - 1].data).toEqual([{ direct: 'Invalid Date', nested: ['Invalid Date'] }]);
+    });
   });
 });
 

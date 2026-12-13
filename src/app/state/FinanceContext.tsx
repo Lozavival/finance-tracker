@@ -419,87 +419,87 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       let groupId = createTransactionId();
       let transferId = createTransactionId();
 
-      if (editingTarget) {
-        if (editingTarget.kind === 'single') {
-          existingIds = [editingTarget.transaction.id];
-          nextTransactions = nextTransactions.filter(tx => tx.id !== editingTarget.transaction.id);
-        } else if (editingTarget.kind === 'transfer') {
-          existingIds = [editingTarget.outgoing.id, editingTarget.incoming.id];
-          transferId = editingTarget.outgoing.transferId ?? createTransactionId();
-          nextTransactions = nextTransactions.filter(tx => tx.transferId !== transferId);
-        } else if (editingTarget.kind === 'installments') {
-          existingIds = editingTarget.series.map(tx => tx.id);
-          groupId = editingTarget.series[0]?.installment?.groupId ?? createTransactionId();
-          nextTransactions = nextTransactions.filter(tx => tx.installment?.groupId !== groupId);
-        } else if (editingTarget.kind === 'recurring') {
-          existingIds = editingTarget.series.map(tx => tx.id);
-          nextTransactions = nextTransactions.filter(tx => tx.recurring?.ruleId !== editingTarget.ruleId);
-          if (draft.kind !== 'recurring') {
-            nextRules = nextRules.filter(r => r.id !== editingTarget.ruleId);
+      try {
+        if (editingTarget) {
+          if (editingTarget.kind === 'single') {
+            existingIds = [editingTarget.transaction.id];
+            nextTransactions = nextTransactions.filter(tx => tx.id !== editingTarget.transaction.id);
+          } else if (editingTarget.kind === 'transfer') {
+            existingIds = [editingTarget.outgoing.id, editingTarget.incoming.id];
+            transferId = editingTarget.outgoing.transferId ?? createTransactionId();
+            nextTransactions = nextTransactions.filter(tx => tx.transferId !== transferId);
+          } else if (editingTarget.kind === 'installments') {
+            existingIds = editingTarget.series.map(tx => tx.id);
+            groupId = editingTarget.series[0]?.installment?.groupId ?? createTransactionId();
+            nextTransactions = nextTransactions.filter(tx => tx.installment?.groupId !== groupId);
+          } else if (editingTarget.kind === 'recurring') {
+            existingIds = editingTarget.series.map(tx => tx.id);
+            nextTransactions = nextTransactions.filter(tx => tx.recurring?.ruleId !== editingTarget.ruleId);
+            if (draft.kind !== 'recurring') {
+              nextRules = nextRules.filter(r => r.id !== editingTarget.ruleId);
+            }
           }
         }
-      }
 
-      if (draft.kind === 'single') {
-        const id = existingIds[0] ?? createTransactionId();
-        nextTransactions.push({ ...draft.transaction, id });
-      } else if (draft.kind === 'transfer') {
-        const ids: [string, string] = [
-          existingIds[0] ?? createTransactionId(),
-          existingIds[1] ?? createTransactionId(),
-        ];
-        const fromAcc = findAccount(draft.fromAccountId);
-        const toAcc = findAccount(draft.toAccountId);
-        const legs = buildTransferLegs(draft, transferId, ids, {
-          fromName: fromAcc?.name,
-          toName: toAcc?.name,
-        });
-        nextTransactions.push(legs[0], legs[1]);
-      } else if (draft.kind === 'installments') {
-        if (!isCreditCard(draft.transaction.paymentMethodId)) {
+        if (draft.kind === 'single') {
           const id = existingIds[0] ?? createTransactionId();
-          nextTransactions.push({
-            ...draft.transaction,
-            id,
-            date: draft.firstDate,
-            value: draft.totalValue,
+          nextTransactions.push({ ...draft.transaction, id });
+        } else if (draft.kind === 'transfer') {
+          const ids: [string, string] = [
+            existingIds[0] ?? createTransactionId(),
+            existingIds[1] ?? createTransactionId(),
+          ];
+          const fromAcc = findAccount(draft.fromAccountId);
+          const toAcc = findAccount(draft.toAccountId);
+          const legs = buildTransferLegs(draft, transferId, ids, {
+            fromName: fromAcc?.name,
+            toName: toAcc?.name,
           });
-        } else {
-          const ids = Array.from({ length: draft.count }, (_, i) => existingIds[i] ?? createTransactionId());
-          const newInstallments = buildInstallments(draft, groupId, ids);
-          nextTransactions.push(...newInstallments);
+          nextTransactions.push(legs[0], legs[1]);
+        } else if (draft.kind === 'installments') {
+          if (!isCreditCard(draft.transaction.paymentMethodId)) {
+            const id = existingIds[0] ?? createTransactionId();
+            nextTransactions.push({
+              ...draft.transaction,
+              id,
+              date: draft.firstDate,
+              value: draft.totalValue,
+            });
+          } else {
+            const ids = Array.from({ length: draft.count }, (_, i) => existingIds[i] ?? createTransactionId());
+            const newInstallments = buildInstallments(draft, groupId, ids);
+            nextTransactions.push(...newInstallments);
+          }
+        } else if (draft.kind === 'recurring') {
+          const ruleId =
+            editingTarget && editingTarget.kind === 'recurring' ? editingTarget.ruleId : createTransactionId();
+          const newRule: RecurringRule = {
+            id: ruleId,
+            description: draft.transaction.description,
+            value: draft.value,
+            currency: draft.transaction.currency,
+            direction: draft.transaction.direction,
+            typeId: draft.transaction.typeId,
+            accountId: draft.transaction.accountId,
+            paymentMethodId: draft.transaction.paymentMethodId,
+            startDate: draft.startDate,
+            frequency: draft.frequency,
+            limit: draft.limit,
+            status: 'active',
+            createdAt: getToday(),
+          };
+          nextRules = [...nextRules.filter(r => r.id !== ruleId), newRule];
+          const newInstances = buildRecurringTransactions(newRule, i => existingIds[i] ?? createTransactionId());
+          nextTransactions.push(...newInstances);
         }
-      } else if (draft.kind === 'recurring') {
-        const ruleId =
-          editingTarget && editingTarget.kind === 'recurring' ? editingTarget.ruleId : createTransactionId();
-        const newRule: RecurringRule = {
-          id: ruleId,
-          description: draft.transaction.description,
-          value: draft.value,
-          currency: draft.transaction.currency,
-          direction: draft.transaction.direction,
-          typeId: draft.transaction.typeId,
-          accountId: draft.transaction.accountId,
-          paymentMethodId: draft.transaction.paymentMethodId,
-          startDate: draft.startDate,
-          frequency: draft.frequency,
-          limit: draft.limit,
-          status: 'active',
-          createdAt: getToday(),
-        };
-        nextRules = [...nextRules.filter(r => r.id !== ruleId), newRule];
-        const newInstances = buildRecurringTransactions(newRule, i => existingIds[i] ?? createTransactionId());
-        nextTransactions.push(...newInstances);
-      }
 
-      transactionsRef.current = nextTransactions;
-      recurringRulesRef.current = nextRules;
-      setTransactions(nextTransactions);
-      if (nextRules !== prevRules) {
-        setRecurringRules(nextRules);
-      }
+        transactionsRef.current = nextTransactions;
+        recurringRulesRef.current = nextRules;
+        setTransactions(nextTransactions);
+        if (nextRules !== prevRules) {
+          setRecurringRules(nextRules);
+        }
 
-      try {
         const result = await getFinanceRepository().saveTransactionDraft(draft, editingTarget);
         if (!isMountedRef.current || mutSeq !== mutationSeqRef.current) {
           return true;
@@ -853,7 +853,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       const activeRuleIds = new Set(activeRules.map(r => r.id));
       financeLogger.info('cancelRecurringRulesForAccount:', {
         accountId,
-        effectiveDate: effectiveDate.toISOString(),
+        effectiveDate: Number.isNaN(effectiveDate.getTime()) ? 'Invalid Date' : effectiveDate.toISOString(),
         affectedRulesCount: activeRules.length,
       });
 
