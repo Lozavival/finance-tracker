@@ -108,6 +108,11 @@ Assign each confirmed issue a severity and output the structured report below.
 - **Minor**: Maintainability or clarity improvement, missing non-critical edge-case guard, minor over-engineering/duplication, or incomplete test edge case.
 - **Nit**: Optional polish or naming suggestion with negligible risk (keep these sparse and clearly labeled).
 
+### Verdict Rules
+- **`Request Changes`**: Required whenever there is at least one **Blocker**, **Major**, or **Minor** finding.
+- **`Approve`**: Allowed **only** when there are zero Blocker, zero Major, and zero Minor findings (clean or optional **Nit**s only).
+- **`Comment`**: Informational or exploratory reviews where no approval verdict was requested.
+
 ---
 
 ## Standardized Review Output Format
