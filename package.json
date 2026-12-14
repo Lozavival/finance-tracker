@@ -12,9 +12,9 @@
     "dev": "vite dev",
     "preview": "vite preview",
     "electron:dev": "npm run build && npm run build:electron && electron . --enable-features=WaylandWindowDecorations --ozone-platform-hint=auto",
-    "electron:dist": "npm run build && npm run build:electron && electron-builder",
-    "electron:dist:win": "npm run build && npm run build:electron && electron-builder --win",
-    "electron:dist:all": "npm run build && npm run build:electron && electron-builder -lw",
+    "electron:dist": "npm run build && npm run build:electron && electron-builder --publish never",
+    "electron:dist:win": "npm run build && npm run build:electron && electron-builder --win --publish never",
+    "electron:dist:all": "npm run build && npm run build:electron && electron-builder -lw --publish never",
     "test": "vitest run && playwright test",
     "test:unit": "vitest run tests/unit",
     "test:integration": "vitest run tests/integration",
@@ -137,8 +137,11 @@
     },
     "onlyBuiltDependencies": [
       "@tailwindcss/oxide",
-      "better-sqlite3",
       "esbuild"
+    ],
+    "ignoredBuiltDependencies": [
+      "better-sqlite3",
+      "electron-winstaller"
     ]
   }
 }
