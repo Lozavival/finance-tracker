@@ -50,9 +50,7 @@ Use this phase for new features, behavioral changes, refactors, or any work star
 ## Phase 2 — Autonomous Implement, Verify, Review & Ship
 
 ### 2.1 Branch Safety
-1. Check `git branch --show-current`:
-   - Never commit directly to `develop` or `main`.
-   - If currently on `develop` or `main`, create and switch to a descriptive branch off `origin/develop`: `feat/<slug>`, `fix/<slug>`, `chore/<slug>`, or `docs/<slug>`.
+1. Check `git branch --show-current` and `git log origin/develop..HEAD --oneline`: never commit to `develop`/`main`. Stay on the current branch only for follow-ups/fixes to its existing topic; otherwise create a new branch (`feat|fix|chore|docs/<slug>`) off `origin/develop` (independent) or `HEAD` (stacked PR—ask if unclear).
 2. If on an existing pushed PR branch:
    - Capture `expected` via `git rev-parse --verify refs/remotes/origin/<branch>` **before** any `git fetch origin` (used later as the explicit `--force-with-lease` lock).
    - Capture `pre_fix_sha` via `git rev-parse HEAD` before making edits (used to scope incremental post-PR review).

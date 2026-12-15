@@ -15,8 +15,9 @@ End-to-end shipping procedure for a single agent owning its feature branch and P
 1. Inspect the working tree and current branch:
    - `git status -s`
    - `git branch --show-current`
+   - `git log origin/develop..HEAD --oneline`
    - `git remote -v`
-2. Never commit directly to `develop` or `main`. If currently on `develop` or `main`, create and switch to a descriptive feature branch (`feat/<slug>`, `fix/<slug>`, `chore/<slug>`, or `docs/<slug>`).
+2. Enforce **Branch topic isolation** from `.agents/rules/git-workflow.md` (never commit to `develop`/`main`; branch off `origin/develop` or stack off `HEAD` for unrelated topics; use the parent branch as PR/diff/autosquash base for stacked branches).
 3. Check whether `origin/<branch>` already exists locally **before** any `git fetch origin`:
    - `git rev-parse --verify refs/remotes/origin/<branch>`
    - **Exists (existing PR / previously pushed branch):** record the output SHA as `expected` (lease only; do not re-read `origin/<branch>` after fetch to invent `expected`).

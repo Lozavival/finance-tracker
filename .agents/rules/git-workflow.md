@@ -8,6 +8,13 @@ description: >-
 
 # Git Workflow Rules
 
+## Branch topic isolation
+
+- Never commit directly to `develop` or `main`.
+- **One topic per branch:** Create a new branch (`feat/<slug>`, `fix/<slug>`, `chore/<slug>`, or `docs/<slug>`) when starting from `develop`/`main` **or** when the task is a distinct feature or fix unrelated to the current branch's commits.
+- **Base selection (independent vs. stacked):** Branch off `origin/develop` for independent work, or stack off `HEAD` when building sequentially on top of an existing feature branch. For stacked branches, target the parent branch for PRs, review diffs, and autosquash merge-base until the parent merges into `develop`.
+- Reuse the current feature branch **only** for follow-up edits or fixes belonging to that branch's existing work.
+
 ## Git history before pull requests
 
 Keep commits atomic. **Linear history is required.** Before you continue work,
@@ -22,7 +29,10 @@ merge-base with `develop`. Fold follow-up edits to code **this branch
 introduced** into the commit that introduced that code:
 `git commit --fixup=<introducing>` for the staged fix, then fold with an
 explicit base (bare `-i --autosquash` uses `@{upstream}`, so the target commit
-can sit outside the range and the fixup stays separate):
+can sit outside the range and the fixup stays separate). Always use
+`--fixup=<introducing>` for follow-up fixes to commits introduced on the current
+branch—even when the branch is already pushed and the user only asked to commit
+(do not default to a standalone commit out of hesitation over pushed history):
 
 - **Autosquash base (one expression):**
   `$(git merge-base origin/develop "$(git rev-parse "refs/heads/$branch")")`
