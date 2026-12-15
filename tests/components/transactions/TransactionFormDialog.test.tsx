@@ -548,4 +548,77 @@ describe('TransactionFormDialog Component', () => {
     expect(screen.getByText('Value is too large.')).toBeInTheDocument();
     expect(onSave).not.toHaveBeenCalled();
   });
+
+  it('initializes from anchorTransaction and prompts for edit scope (only-this, this-and-future, all) on save', () => {
+    const onSave = vi.fn();
+    const series = [
+      {
+        id: 'tx-rec-1',
+        date: parseLocalDate('2026-01-15'),
+        description: 'Cloud Storage',
+        typeId: 'bills',
+        direction: 'expense' as const,
+        value: 999,
+        currency: 'USD' as const,
+        accountId: 'test-checking',
+        paymentMethodId: 'debit',
+        recurring: { ruleId: 'rule-cloud', iteration: 1, total: 6, frequency: 'monthly' as const },
+      },
+      {
+        id: 'tx-rec-2',
+        date: parseLocalDate('2026-02-15'),
+        description: 'Cloud Storage',
+        typeId: 'bills',
+        direction: 'expense' as const,
+        value: 999,
+        currency: 'USD' as const,
+        accountId: 'test-checking',
+        paymentMethodId: 'debit',
+        recurring: { ruleId: 'rule-cloud', iteration: 2, total: 6, frequency: 'monthly' as const },
+      },
+    ];
+
+    renderWithProviders(
+      <TransactionFormDialog
+        open={true}
+        editing={{ kind: 'recurring', ruleId: 'rule-cloud', series, anchorTransaction: series[1] }}
+        defaultDate={defaultDate}
+        onOpenChange={vi.fn()}
+        onSave={onSave}
+      />,
+      { initialSettings },
+    );
+
+    // Date input reflects anchorTransaction (Feb 15, 2026), not series[0] (Jan 15)
+    const dateInput = document.getElementById('transaction-date') as HTMLInputElement;
+    expect(dateInput.value).toMatch(/02\/15\/2026|15\/02\/2026/);
+
+    // Submit form -> opens scope confirmation dialog instead of saving immediately
+    const saveBtn = screen.getByRole('button', { name: /save changes/i });
+    fireEvent.submit(saveBtn.closest('form')!);
+    expect(onSave).not.toHaveBeenCalled();
+
+    const scopeDialog = screen.getByRole('alertdialog');
+    expect(scopeDialog).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /only this occurrence/i })).toBeChecked();
+
+    // Confirm default ('only-this')
+    fireEvent.click(screen.getByRole('button', { name: /save changes/i }));
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave.mock.calls[0][1]).toBe('only-this');
+
+    // Submit again and choose 'this-and-future'
+    fireEvent.submit(saveBtn.closest('form')!);
+    fireEvent.click(screen.getByRole('radio', { name: /this and all future occurrences/i }));
+    fireEvent.click(screen.getByRole('button', { name: /save changes/i }));
+    expect(onSave).toHaveBeenCalledTimes(2);
+    expect(onSave.mock.calls[1][1]).toBe('this-and-future');
+
+    // Submit again and choose 'all'
+    fireEvent.submit(saveBtn.closest('form')!);
+    fireEvent.click(screen.getByRole('radio', { name: /all occurrences in this series/i }));
+    fireEvent.click(screen.getByRole('button', { name: /save changes/i }));
+    expect(onSave).toHaveBeenCalledTimes(3);
+    expect(onSave.mock.calls[2][1]).toBe('all');
+  });
 });

@@ -50,4 +50,64 @@ test.describe('Flow 5: Recurring Subscriptions & Cancellation Cutoff', () => {
     await alertDialog.getByRole('button', { name: /stop recurrence/i }).click();
     await expect(alertDialog).not.toBeVisible();
   });
+
+  test('edits a recurring occurrence with only-this scope', async ({ page }) => {
+    await navigateTo(page, '/transactions');
+
+    // Find a recurring transaction row in the ledger (e.g., Rent) and open edit
+    const recurringRow = page.getByRole('row', { name: /\brent\b/i }).first();
+    await expect(recurringRow).toBeVisible();
+    await recurringRow.getByRole('button', { name: /actions for rent/i }).click();
+    await page.getByRole('menuitem', { name: /edit/i }).click();
+
+    const editDialog = page.getByRole('dialog').filter({ hasText: /edit transaction/i });
+    await expect(editDialog).toBeVisible();
+
+    await editDialog.getByRole('textbox', { name: /description/i }).fill('Rent (Adjusted)');
+    await editDialog.getByRole('button', { name: /save changes/i }).click();
+
+    // Scope confirmation dialog opens with "Only this occurrence" selected by default
+    const scopeDialog = page.getByRole('alertdialog').filter({ hasText: /edit recurring transaction/i });
+    await expect(scopeDialog).toBeVisible();
+    await expect(scopeDialog.getByRole('radio', { name: /only this occurrence/i })).toBeChecked();
+    await scopeDialog.getByRole('button', { name: /save changes/i }).click();
+
+    await expect(scopeDialog).not.toBeVisible();
+    await expect(editDialog).not.toBeVisible();
+    const updatedRow = page.getByRole('row', { name: /rent \(adjusted\)/i }).first();
+    await expect(updatedRow).toBeVisible();
+    await expect(updatedRow.getByText(/monthly/i)).toBeVisible();
+  });
+
+  test('edits all occurrences of a recurring series and restores via undo toast', async ({ page }) => {
+    await navigateTo(page, '/transactions');
+
+    const recurringRow = page.getByRole('row', { name: /\brent\b/i }).first();
+    await expect(recurringRow).toBeVisible();
+    await recurringRow.getByRole('button', { name: /actions for rent/i }).click();
+    await page.getByRole('menuitem', { name: /edit/i }).click();
+
+    const editDialog = page.getByRole('dialog').filter({ hasText: /edit transaction/i });
+    await expect(editDialog).toBeVisible();
+
+    await editDialog.getByRole('textbox', { name: /description/i }).fill('Apartment Lease');
+    await editDialog.getByRole('button', { name: /save changes/i }).click();
+
+    const scopeDialog = page.getByRole('alertdialog').filter({ hasText: /edit recurring transaction/i });
+    await expect(scopeDialog).toBeVisible();
+    await scopeDialog.getByRole('radio', { name: /all occurrences in this series/i }).click();
+    await scopeDialog.getByRole('button', { name: /save changes/i }).click();
+
+    await expect(scopeDialog).not.toBeVisible();
+    await expect(editDialog).not.toBeVisible();
+    await expect(page.getByRole('row', { name: /apartment lease/i }).first()).toBeVisible();
+
+    // Click Undo in the toast and verify original description is restored
+    const undoButton = page.getByRole('button', { name: /undo/i });
+    await expect(undoButton).toBeVisible();
+    await undoButton.click();
+
+    await expect(page.getByRole('row', { name: /\brent\b/i }).first()).toBeVisible();
+    await expect(page.getByRole('row', { name: /apartment lease/i })).toHaveCount(0);
+  });
 });

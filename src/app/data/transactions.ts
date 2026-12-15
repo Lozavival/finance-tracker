@@ -69,7 +69,13 @@ export type EditingTarget =
   | { kind: 'single'; transaction: Transaction }
   | { kind: 'transfer'; outgoing: Transaction; incoming: Transaction }
   | { kind: 'installments'; series: Transaction[] }
-  | { kind: 'recurring'; series: Transaction[]; ruleId: string };
+  | {
+      kind: 'recurring';
+      series: Transaction[];
+      ruleId: string;
+      anchorTransaction?: Transaction;
+      generatedIds?: { ruleId?: string; txIds?: string[] };
+    };
 
 export function buildTransferLegs(
   draft: Extract<TransactionDraft, { kind: 'transfer' }>,

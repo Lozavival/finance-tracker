@@ -4,7 +4,11 @@ import {
   findRecurringSeries,
   formatRecurringLabel,
   MAX_RECURRING_COUNT,
+  planRecurringEdit,
   RECURRING_PROJECTION_MONTHS,
+  resolveAllScopeStartDate,
+  resolvePriorOccurrenceOffset,
+  resolveThisAndFutureLimit,
   type RecurringRule,
 } from '@/data/recurring';
 import { parseLocalDate, toLocalDateString } from '@/data/dates';
@@ -171,6 +175,321 @@ describe('Recurring Rules Engine', () => {
       expect(formatRecurringLabel({ ruleId: 'r', iteration: 3, total: 12, frequency: 'monthly' })).toBe(
         '3/12 • Monthly',
       );
+    });
+  });
+
+  describe('resolveAllScopeStartDate', () => {
+    it('uses editedDate directly when editing the first occurrence', () => {
+      const original = parseLocalDate('2026-01-15');
+      const anchor = parseLocalDate('2026-01-15');
+      const edited = parseLocalDate('2026-02-20');
+      expect(toLocalDateString(resolveAllScopeStartDate(original, anchor, edited))).toBe('2026-02-20');
+    });
+
+    it('preserves originalStartDate when mid-series anchor date is unchanged', () => {
+      const original = parseLocalDate('2026-01-15');
+      const anchor = parseLocalDate('2026-04-15');
+      const edited = parseLocalDate('2026-04-15');
+      expect(toLocalDateString(resolveAllScopeStartDate(original, anchor, edited))).toBe('2026-01-15');
+    });
+
+    it('shifts originalStartDate by month delta and sets new day-of-month (clamped)', () => {
+      const original = parseLocalDate('2026-01-31');
+      const anchor = parseLocalDate('2026-02-28');
+      const edited = parseLocalDate('2026-03-31');
+      // monthDelta = +1 (Feb -> Mar) => Feb 2026, day 31 clamped to Feb 28
+      expect(toLocalDateString(resolveAllScopeStartDate(original, anchor, edited))).toBe('2026-02-28');
+    });
+  });
+
+  describe('resolveThisAndFutureLimit', () => {
+    it('subtracts priorCount when original count limit is unchanged', () => {
+      expect(resolveThisAndFutureLimit({ kind: 'count', count: 12 }, { ...baseRule, limit: { kind: 'count', count: 12 } }, 4)).toEqual({
+        kind: 'count',
+        count: 8,
+      });
+    });
+
+    it('honors explicitly modified count limit or infinite limit', () => {
+      expect(resolveThisAndFutureLimit({ kind: 'count', count: 6 }, { ...baseRule, limit: { kind: 'count', count: 12 } }, 4)).toEqual({
+        kind: 'count',
+        count: 6,
+      });
+      expect(resolveThisAndFutureLimit({ kind: 'infinite' }, baseRule, 4)).toEqual({ kind: 'infinite' });
+    });
+  });
+
+  describe('resolvePriorOccurrenceOffset', () => {
+    it('uses the larger of remaining prior rows and (anchorIteration - 1)', () => {
+      expect(resolvePriorOccurrenceOffset(0, 1)).toBe(0);
+      expect(resolvePriorOccurrenceOffset(0, 2)).toBe(1);
+      expect(resolvePriorOccurrenceOffset(1, 3)).toBe(2);
+      expect(resolvePriorOccurrenceOffset(2, undefined)).toBe(2);
+    });
+  });
+
+  describe('planRecurringEdit (Clean Field-Patching + Policy 2)', () => {
+    const fixedRule: RecurringRule = {
+      ...baseRule,
+      description: 'Gym',
+      value: 5000,
+      startDate: parseLocalDate('2026-01-15'),
+      limit: { kind: 'count', count: 3 },
+    };
+
+    function makeSeries(rule: RecurringRule): Transaction[] {
+      return buildRecurringTransactions(rule, i => `tx-${i + 1}`);
+    }
+
+    let nextId = 100;
+    const genId = () => `tx-new-${++nextId}`;
+
+    it('keeps recurring metadata intact on only-this edits', () => {
+      const series = makeSeries(fixedRule);
+      const plan = planRecurringEdit({
+        draft: {
+          kind: 'recurring',
+          startDate: parseLocalDate('2026-02-18'),
+          value: 7500,
+          frequency: 'monthly',
+          limit: fixedRule.limit,
+          transaction: {
+            description: 'Gym Feb',
+            direction: 'expense',
+            typeId: fixedRule.typeId,
+            accountId: fixedRule.accountId,
+            currency: fixedRule.currency,
+            paymentMethodId: fixedRule.paymentMethodId,
+          },
+        },
+        ruleId: fixedRule.id,
+        scope: 'only-this',
+        anchorTx: series[1],
+        originalRule: fixedRule,
+        ruleTransactions: series,
+        today: parseLocalDate('2026-01-20'),
+        generateId: genId,
+      });
+
+      expect(plan.upsertRules).toHaveLength(0);
+      expect(plan.deleteTransactionIds).toEqual([series[1].id]);
+      expect(plan.upsertTransactions).toHaveLength(1);
+      expect(plan.upsertTransactions[0].recurring).toEqual(series[1].recurring);
+      expect(toLocalDateString(plan.upsertTransactions[0].date)).toBe('2026-02-18');
+    });
+
+    it('preserves custom date on Feb when changing title via all (Google Calendar behavior)', () => {
+      const series = makeSeries(fixedRule);
+      series[1] = { ...series[1], date: parseLocalDate('2026-02-18') };
+
+      const plan = planRecurringEdit({
+        draft: {
+          kind: 'recurring',
+          startDate: series[0].date,
+          value: fixedRule.value,
+          frequency: 'monthly',
+          limit: fixedRule.limit,
+          transaction: {
+            description: 'Fitness',
+            direction: 'expense',
+            typeId: fixedRule.typeId,
+            accountId: fixedRule.accountId,
+            currency: fixedRule.currency,
+            paymentMethodId: fixedRule.paymentMethodId,
+          },
+        },
+        ruleId: fixedRule.id,
+        scope: 'all',
+        anchorTx: series[0],
+        originalRule: fixedRule,
+        ruleTransactions: series,
+        today: parseLocalDate('2026-01-20'),
+        generateId: genId,
+      });
+
+      expect(plan.upsertTransactions.map(t => t.description)).toEqual(['Fitness', 'Fitness', 'Fitness']);
+      expect(plan.upsertTransactions.map(t => toLocalDateString(t.date))).toEqual([
+        '2026-01-15',
+        '2026-02-18',
+        '2026-03-15',
+      ]);
+      expect(plan.upsertTransactions[1].recurring?.iteration).toBe(2);
+    });
+
+    it('protects previously customized value on the same field under Policy 2', () => {
+      const series = makeSeries(fixedRule);
+      series[1] = { ...series[1], value: 7500 }; // Feb customized to $75
+
+      const plan = planRecurringEdit({
+        draft: {
+          kind: 'recurring',
+          startDate: series[0].date,
+          value: 6000, // Change Jan from $50 -> $60 across all
+          frequency: 'monthly',
+          limit: fixedRule.limit,
+          transaction: {
+            description: fixedRule.description,
+            direction: 'expense',
+            typeId: fixedRule.typeId,
+            accountId: fixedRule.accountId,
+            currency: fixedRule.currency,
+            paymentMethodId: fixedRule.paymentMethodId,
+          },
+        },
+        ruleId: fixedRule.id,
+        scope: 'all',
+        anchorTx: series[0],
+        originalRule: fixedRule,
+        ruleTransactions: series,
+        today: parseLocalDate('2026-01-20'),
+        generateId: genId,
+      });
+
+      expect(plan.upsertRules[0].value).toBe(6000);
+      expect(plan.upsertTransactions.map(t => t.value)).toEqual([6000, 7500, 6000]);
+    });
+
+    it('does not leak customized anchor fields into the rule when editing only title from a customized anchor', () => {
+      const series = makeSeries(fixedRule);
+      series[1] = { ...series[1], date: parseLocalDate('2026-02-18'), value: 7500 };
+
+      const plan = planRecurringEdit({
+        draft: {
+          kind: 'recurring',
+          startDate: series[1].date,
+          value: 7500,
+          frequency: 'monthly',
+          limit: fixedRule.limit,
+          transaction: {
+            description: 'Fitness',
+            direction: 'expense',
+            typeId: fixedRule.typeId,
+            accountId: fixedRule.accountId,
+            currency: fixedRule.currency,
+            paymentMethodId: fixedRule.paymentMethodId,
+          },
+        },
+        ruleId: fixedRule.id,
+        scope: 'all',
+        anchorTx: series[1],
+        originalRule: fixedRule,
+        ruleTransactions: series,
+        today: parseLocalDate('2026-01-20'),
+        generateId: genId,
+      });
+
+      expect(plan.upsertRules[0].value).toBe(5000);
+      expect(toLocalDateString(plan.upsertRules[0].startDate)).toBe('2026-01-15');
+      expect(plan.upsertTransactions.map(t => t.value)).toEqual([5000, 7500, 5000]);
+      expect(plan.upsertTransactions.map(t => toLocalDateString(t.date))).toEqual([
+        '2026-01-15',
+        '2026-02-18',
+        '2026-03-15',
+      ]);
+    });
+
+    it('shifts uncustomized dates on all while keeping custom-moved dates intact, and expands/shrinks counts cleanly', () => {
+      const series = makeSeries(fixedRule);
+      series[1] = { ...series[1], date: parseLocalDate('2026-02-18'), value: 7500 };
+
+      const expanded = planRecurringEdit({
+        draft: {
+          kind: 'recurring',
+          startDate: parseLocalDate('2026-01-20'),
+          value: fixedRule.value,
+          frequency: 'monthly',
+          limit: { kind: 'count', count: 4 },
+          transaction: {
+            description: fixedRule.description,
+            direction: 'expense',
+            typeId: fixedRule.typeId,
+            accountId: fixedRule.accountId,
+            currency: fixedRule.currency,
+            paymentMethodId: fixedRule.paymentMethodId,
+          },
+        },
+        ruleId: fixedRule.id,
+        scope: 'all',
+        anchorTx: series[0],
+        originalRule: fixedRule,
+        ruleTransactions: series,
+        today: parseLocalDate('2026-01-20'),
+        generateId: genId,
+      });
+
+      expect(expanded.upsertTransactions).toHaveLength(4);
+      expect(expanded.upsertTransactions.map(t => toLocalDateString(t.date))).toEqual([
+        '2026-01-20',
+        '2026-02-18', // custom-moved Feb stays Feb 18
+        '2026-03-20',
+        '2026-04-20',
+      ]);
+      expect(expanded.upsertTransactions[1].value).toBe(7500);
+      expect(expanded.upsertTransactions[3].value).toBe(5000);
+    });
+
+    it('does not resurrect a deleted middle occurrence on non-limit all edits', () => {
+      const series = makeSeries(fixedRule);
+      const withoutFeb = [series[0], series[2]];
+
+      const plan = planRecurringEdit({
+        draft: {
+          kind: 'recurring',
+          startDate: series[0].date,
+          value: fixedRule.value,
+          frequency: 'monthly',
+          limit: fixedRule.limit,
+          transaction: {
+            description: 'Gym Renamed',
+            direction: 'expense',
+            typeId: fixedRule.typeId,
+            accountId: fixedRule.accountId,
+            currency: fixedRule.currency,
+            paymentMethodId: fixedRule.paymentMethodId,
+          },
+        },
+        ruleId: fixedRule.id,
+        scope: 'all',
+        anchorTx: series[0],
+        originalRule: fixedRule,
+        ruleTransactions: withoutFeb,
+        today: parseLocalDate('2026-01-20'),
+        generateId: genId,
+      });
+
+      expect(plan.upsertTransactions).toHaveLength(2);
+      expect(plan.upsertTransactions.map(t => toLocalDateString(t.date))).toEqual(['2026-01-15', '2026-03-15']);
+    });
+
+    it('updates coupled direction+typeId and clears paymentMethodId when switching to income', () => {
+      const series = makeSeries(fixedRule);
+      const plan = planRecurringEdit({
+        draft: {
+          kind: 'recurring',
+          startDate: series[0].date,
+          value: fixedRule.value,
+          frequency: 'monthly',
+          limit: fixedRule.limit,
+          transaction: {
+            description: fixedRule.description,
+            direction: 'income',
+            typeId: 'salary',
+            accountId: fixedRule.accountId,
+            currency: fixedRule.currency,
+          },
+        },
+        ruleId: fixedRule.id,
+        scope: 'all',
+        anchorTx: series[0],
+        originalRule: fixedRule,
+        ruleTransactions: series,
+        today: parseLocalDate('2026-01-20'),
+        generateId: genId,
+      });
+
+      expect(plan.upsertRules[0].direction).toBe('income');
+      expect(plan.upsertRules[0].paymentMethodId).toBeUndefined();
+      expect(plan.upsertTransactions.every(t => t.direction === 'income' && t.typeId === 'salary' && !t.paymentMethodId)).toBe(true);
     });
   });
 });

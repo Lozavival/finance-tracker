@@ -1,6 +1,7 @@
 import { toLocalDateString } from '@/data/dates';
 import type { GoalCategory } from '@/data/goals';
 import type { AccountConfig, PaymentMethodConfig, Settings, TransactionTypeConfig } from '@/data/settings';
+import type { RecurringScope } from '@/data/recurring';
 import type { EditingTarget, Transaction, TransactionDraft } from '@/data/transactions';
 import type { SupportedCurrency, SupportedLocale } from '@/i18n/types';
 import { logger } from '@/lib/logger';
@@ -137,15 +138,22 @@ export class HttpFinanceRepository implements FinanceRepository {
   async saveTransactionDraft(
     draft: TransactionDraft,
     editingTarget?: EditingTarget | null,
+    scope?: RecurringScope,
+    options?: RpcCallOptions,
   ): Promise<SaveTransactionResult> {
     const data = await this.rpc<{
       transactions: SerializedTransaction[];
       recurringRules: SerializedRecurringRule[];
       historicalRollups?: Record<string, number>;
-    }>('saveTransactionDraft', {
-      draft: serializeDraft(draft),
-      editingTarget: serializeEditingTarget(editingTarget),
-    });
+    }>(
+      'saveTransactionDraft',
+      {
+        draft: serializeDraft(draft),
+        editingTarget: serializeEditingTarget(editingTarget),
+        ...(scope ? { scope } : {}),
+      },
+      options,
+    );
 
     return {
       transactions: data.transactions.map(deserializeTransaction),

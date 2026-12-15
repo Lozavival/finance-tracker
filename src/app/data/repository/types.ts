@@ -1,6 +1,6 @@
 import type { Settings, AccountConfig, TransactionTypeConfig, PaymentMethodConfig } from '@/data/settings';
 import type { Transaction, TransactionDraft, EditingTarget } from '@/data/transactions';
-import type { RecurringRule } from '@/data/recurring';
+import type { RecurringRule, RecurringScope } from '@/data/recurring';
 import type { GoalCategory } from '@/data/goals';
 import type { SupportedLocale, SupportedCurrency } from '@/i18n/types';
 
@@ -88,10 +88,15 @@ export interface FinanceRepository {
   searchTransactions(query: TransactionSearchQuery): Promise<TransactionSearchResult>;
 
   // Transactions & Recurring Rules
-  saveTransactionDraft(draft: TransactionDraft, editingTarget?: EditingTarget | null): Promise<SaveTransactionResult>;
+  saveTransactionDraft(
+    draft: TransactionDraft,
+    editingTarget?: EditingTarget | null,
+    scope?: RecurringScope,
+    options?: RpcCallOptions,
+  ): Promise<SaveTransactionResult>;
   deleteTransactionTarget(
     target: Transaction,
-    scope?: 'only-this' | 'this-and-future' | 'all',
+    scope?: RecurringScope,
     options?: RpcCallOptions,
   ): Promise<SaveTransactionResult>;
   cancelRecurringRule(ruleId: string, effectiveDate: Date, options?: RpcCallOptions): Promise<SaveTransactionResult>;

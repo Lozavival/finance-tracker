@@ -11,13 +11,14 @@ import {
 } from '@/components/primitives/alert-dialog';
 import { RadioGroup, RadioGroupItem } from '@/components/primitives/radio-group';
 import { type Transaction } from '@/data/transactions';
+import { type RecurringScope } from '@/data/recurring';
 import { cn } from '@/lib/utils';
 import { useI18n } from '@/i18n';
 import { logger } from '@/lib/logger';
 
 const dialogLogger = logger.child('DeleteTransactionDialog');
 
-export type DeletionScope = 'only-this' | 'this-and-future' | 'all';
+export type DeletionScope = RecurringScope;
 
 export type DeleteTransactionDialogProps = {
   target: Transaction | null;

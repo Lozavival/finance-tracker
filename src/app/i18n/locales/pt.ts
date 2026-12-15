@@ -333,6 +333,13 @@ export const pt: Translations = {
     scopeThisAndFutureDesc: 'Cancela a recorrência daqui para frente, preservando o histórico passado.',
     scopeAll: 'Todas as ocorrências da série',
     scopeAllDesc: 'Remove completamente a regra de recorrência e todos os seus lançamentos.',
+    editRecurringTitle: 'Editar transação recorrente',
+    editRecurringDesc: 'Escolha quais ocorrências de "{description}" devem ser atualizadas.',
+    editScopeOnlyThisDesc: 'Atualiza apenas esta ocorrência, mantendo-a vinculada à série recorrente.',
+    editScopeThisAndFutureDesc:
+      'Mantém as ocorrências anteriores inalteradas e aplica os campos alterados a partir desta data (preservando outras edições avulsas).',
+    editScopeAllDesc:
+      'Aplica os campos alterados em todas as ocorrências desta série, preservando outras edições avulsas.',
     deleteRuleConfirmTitle: 'Excluir regra recorrente?',
     deleteRuleConfirmDesc:
       'Tem certeza de que deseja excluir a regra "{description}"? Todos os lançamentos gerados por ela serão removidos.',
@@ -918,6 +925,7 @@ export const pt: Translations = {
       installmentsAdded: '{count} parcelas criadas para {description}',
       recurringAdded: 'Transação recorrente agendada: {description}',
       txUpdated: 'Transação atualizada com sucesso',
+      txSeriesUpdated: '{count} transações atualizadas',
       txDeleted: 'Transação excluída',
       txSeriesDeleted: '{count} transações excluídas',
       ruleCanceled: 'Regra recorrente cancelada',

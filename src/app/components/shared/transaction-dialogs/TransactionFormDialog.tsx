@@ -21,14 +21,17 @@ import {
 } from '@/components/primitives/alert-dialog';
 import { Input } from '@/components/primitives/input';
 import { Label } from '@/components/primitives/label';
+import { RadioGroup, RadioGroupItem } from '@/components/primitives/radio-group';
 import { DirectionToggle, DialogMode } from './DirectionToggle';
 import { OptionSelect } from '@/components/shared/OptionSelect';
 import { DateField, type DateFieldValidationState } from '@/components/shared/DateField';
 import { InstallmentsField } from './InstallmentsField';
 import { RecurringField, MAX_RECURRING_MONTHS } from './RecurringField';
 import { MAX_INSTALLMENTS } from '@/data/installments';
+import { type RecurringScope } from '@/data/recurring';
 import { type TransactionDraft, type EditingTarget } from '@/data/transactions';
 import { useSettings } from '@/state/SettingsContext';
+import { cn } from '@/lib/utils';
 import { logger } from '@/lib/logger';
 
 const formLogger = logger.child('TransactionForm');
@@ -51,7 +54,7 @@ export type TransactionFormDialogProps = {
   defaultAccount?: string;
   initialRecurring?: boolean;
   onOpenChange: (open: boolean) => void;
-  onSave: (draft: TransactionDraft) => void;
+  onSave: (draft: TransactionDraft, scope?: RecurringScope) => void;
 };
 
 const NO_PAYMENT_METHOD = '__none__';
@@ -92,6 +95,9 @@ export function TransactionFormDialog({
 
   // Convert confirmation when disabling recurrence on editing
   const [showConvertConfirm, setShowConvertConfirm] = useState(false);
+  // Scope confirmation when editing an existing recurring series
+  const [showScopeConfirm, setShowScopeConfirm] = useState(false);
+  const [editScope, setEditScope] = useState<RecurringScope>('only-this');
   const [pendingDraft, setPendingDraft] = useState<TransactionDraft | null>(null);
 
   // Transfer specific
@@ -205,6 +211,8 @@ export function TransactionFormDialog({
 
     setErrors({});
     setShowConvertConfirm(false);
+    setShowScopeConfirm(false);
+    setEditScope('only-this');
     setPendingDraft(null);
     const activeAccounts = settings.accounts.filter(a => !a.archived);
     const firstAcc = activeAccounts[0]?.id || settings.accounts[0]?.id || '';
@@ -278,26 +286,27 @@ export function TransactionFormDialog({
       setToAccountId(secondAcc);
       setToCurrency(getAccountCurrencies(findAccount(secondAcc))[0] || 'USD');
     } else if (editing.kind === 'recurring') {
-      const first = editing.series[0];
-      if (!first) return;
-      setMode(first.direction);
-      setDescription(first.description);
-      setValue(String(centsToDollars(first.value)));
+      const anchor = editing.anchorTransaction ?? editing.series[0];
+      if (!anchor) return;
+      const recurringMeta = anchor.recurring ?? editing.series[0]?.recurring;
+      setMode(anchor.direction);
+      setDescription(anchor.description);
+      setValue(String(centsToDollars(anchor.value)));
       setToValue('');
-      setDate(first.date);
-      setTypeId(first.typeId);
-      setAccountId(first.accountId);
-      setCurrency(first.currency);
+      setDate(anchor.date);
+      setTypeId(anchor.typeId);
+      setAccountId(anchor.accountId);
+      setCurrency(anchor.currency);
       setPaymentMethodId(
-        first.direction === 'expense'
-          ? (first.paymentMethodId ?? NO_PAYMENT_METHOD)
-          : resolveDefaultMethodForAccount(first.accountId),
+        anchor.direction === 'expense'
+          ? (anchor.paymentMethodId ?? NO_PAYMENT_METHOD)
+          : resolveDefaultMethodForAccount(anchor.accountId),
       );
       setInstallments(1);
       setIsRecurring(true);
-      if (first.recurring?.total) {
+      if (recurringMeta?.total) {
         setRecurringLimitKind('count');
-        setRecurringCount(first.recurring.total);
+        setRecurringCount(recurringMeta.total);
       } else {
         setRecurringLimitKind('infinite');
         setRecurringCount(3);
@@ -568,6 +577,13 @@ export function TransactionFormDialog({
     if (isUncheckingRecurrence) {
       setPendingDraft(draft);
       setShowConvertConfirm(true);
+      return;
+    }
+
+    if (editing?.kind === 'recurring' && draft.kind === 'recurring') {
+      setPendingDraft(draft);
+      setEditScope('only-this');
+      setShowScopeConfirm(true);
       return;
     }
 
@@ -1032,6 +1048,101 @@ export function TransactionFormDialog({
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               {t('transactions.convertToSingle')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={showScopeConfirm} onOpenChange={setShowScopeConfirm}>
+        <AlertDialogContent className="bg-popover border-border text-foreground sm:max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto">
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('transactions.editRecurringTitle')}</AlertDialogTitle>
+            <AlertDialogDescription className="text-muted-foreground">
+              {t('transactions.editRecurringDesc', { description })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+
+          <RadioGroup
+            value={editScope}
+            onValueChange={val => setEditScope(val as RecurringScope)}
+            className="space-y-2 py-2"
+          >
+            <label
+              htmlFor="edit-recurring-scope-only-this"
+              className={cn(
+                'flex items-center gap-3 p-3 rounded-xl border text-sm cursor-pointer transition-all',
+                editScope === 'only-this'
+                  ? 'bg-theme-cyan/10 border-theme-cyan/50 text-foreground'
+                  : 'border-border/60 bg-foreground/5 text-muted-foreground hover:bg-foreground/10',
+              )}
+            >
+              <RadioGroupItem
+                id="edit-recurring-scope-only-this"
+                value="only-this"
+                className="text-theme-cyan border-border/80"
+              />
+              <div>
+                <div className="font-medium text-foreground">{t('transactions.scopeOnlyThis')}</div>
+                <div className="text-xs text-muted-foreground">{t('transactions.editScopeOnlyThisDesc')}</div>
+              </div>
+            </label>
+
+            <label
+              htmlFor="edit-recurring-scope-this-and-future"
+              className={cn(
+                'flex items-center gap-3 p-3 rounded-xl border text-sm cursor-pointer transition-all',
+                editScope === 'this-and-future'
+                  ? 'bg-theme-cyan/10 border-theme-cyan/50 text-foreground'
+                  : 'border-border/60 bg-foreground/5 text-muted-foreground hover:bg-foreground/10',
+              )}
+            >
+              <RadioGroupItem
+                id="edit-recurring-scope-this-and-future"
+                value="this-and-future"
+                className="text-theme-cyan border-border/80"
+              />
+              <div>
+                <div className="font-medium text-foreground">{t('transactions.scopeThisAndFuture')}</div>
+                <div className="text-xs text-muted-foreground">{t('transactions.editScopeThisAndFutureDesc')}</div>
+              </div>
+            </label>
+
+            <label
+              htmlFor="edit-recurring-scope-all"
+              className={cn(
+                'flex items-center gap-3 p-3 rounded-xl border text-sm cursor-pointer transition-all',
+                editScope === 'all'
+                  ? 'bg-theme-cyan/10 border-theme-cyan/50 text-foreground'
+                  : 'border-border/60 bg-foreground/5 text-muted-foreground hover:bg-foreground/10',
+              )}
+            >
+              <RadioGroupItem id="edit-recurring-scope-all" value="all" className="text-theme-cyan border-border/80" />
+              <div>
+                <div className="font-medium text-foreground">{t('transactions.scopeAll')}</div>
+                <div className="text-xs text-muted-foreground">{t('transactions.editScopeAllDesc')}</div>
+              </div>
+            </label>
+          </RadioGroup>
+
+          <AlertDialogFooter>
+            <AlertDialogCancel className="border-border bg-foreground/5 text-foreground hover:bg-foreground/10 hover:text-foreground">
+              {t('common.cancel')}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (pendingDraft) {
+                  formLogger.info('TransactionForm recurring edit scope confirmed', {
+                    kind: pendingDraft.kind,
+                    scope: editScope,
+                  });
+                  onSave(pendingDraft, editScope);
+                  setShowScopeConfirm(false);
+                  setPendingDraft(null);
+                }
+              }}
+              className="bg-theme-cyan-btn text-primary-foreground font-semibold hover:bg-theme-cyan-btn-hover"
+            >
+              {t('transactions.saveChanges')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

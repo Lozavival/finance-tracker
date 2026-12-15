@@ -25,15 +25,16 @@ This document describes the operational user journeys of the Finance Tracker app
 
 **Goal:** Update transaction details while keeping account balances, category summaries, and monthly statements synchronized.
 
-**Implementation:** `TransactionsMonthTable.openEdit` → `useTransactionActions.openEditDialog` → `TransactionFormDialog.handleSubmit` → `useTransactionActions.saveTransaction` → `FinanceContext.saveTransactionDraft` → `SqliteRepository.saveTransactionDraft`
+**Implementation:** `TransactionsMonthTable.openEdit` → `useTransactionActions.openEditDialog` → `TransactionFormDialog.handleSubmit` → `useTransactionActions.saveTransaction` → `FinanceContext.saveTransactionDraft` | `FinanceContext.saveRecurringSeriesEdit` → `SqliteRepository.saveTransactionDraft`
 
 1. User navigates to `/transactions` and locates the transaction row, or selects the item from global search.
 2. User opens the row action menu and clicks "Edit".
 3. The transaction dialog opens preloaded with the existing transaction data.
 4. User modifies target fields (e.g., adjusts amount, updates the date—displaying a non-blocking scheduled transaction notice if moved to a future date—or selects a new category).
 5. If user changes the account or amount, validation ensures the payment method remains valid for the chosen account (or "None"); if required fields or the date are invalid, an inline error message appears and blocks saving → **END**.
-6. User clicks "Save Changes"; dialog closes, table row is updated, and changes persist to the repository.
-7. Success notification confirms "Transaction updated" and all associated account balances and category charts refresh.
+6. If the edited item is a recurring occurrence and remains recurring, clicking "Save Changes" opens an edit-scope confirmation dialog defaulting to "Only this occurrence" (with options for "This and all future occurrences" and "All occurrences in this series"); user confirms the desired scope.
+7. Dialog closes, table rows are updated according to the selected scope (updating the single occurrence in place while keeping its recurring link, splitting the series from the edited date forward, or patching modified fields across the series while preserving other per-occurrence customizations), and changes persist to the repository.
+8. For single-occurrence edits, a success notification confirms "Transaction updated"; for multi-occurrence recurring edits ("This and all future occurrences" or "All occurrences in this series"), an undoable toast gives the user 6 seconds to undo before committing to the repository, and all associated account balances and category charts refresh.
 
 ## Flow C: Deleting and Restoring a Transaction (Undo)
 

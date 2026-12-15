@@ -1,6 +1,7 @@
 import { TransactionFormDialog } from './TransactionFormDialog';
 import { DeleteTransactionDialog, type DeletionScope } from './DeleteTransactionDialog';
 import { type Transaction, type TransactionDraft, type EditingTarget } from '@/data/transactions';
+import { type RecurringScope } from '@/data/recurring';
 
 export type TransactionDialogsProps = {
   dialogOpen: boolean;
@@ -12,7 +13,7 @@ export type TransactionDialogsProps = {
   defaultDate: Date;
   defaultAccount?: string;
   initialRecurring?: boolean;
-  onSave: (draft: TransactionDraft) => void;
+  onSave: (draft: TransactionDraft, scope?: RecurringScope) => void;
   onDelete: (scope?: DeletionScope) => void;
 };
 

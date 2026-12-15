@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { SEARCH_MIN_LENGTH } from '../app/data/search';
 import { MAX_INSTALLMENTS } from '../app/data/installments';
+import { RECURRING_SCOPES } from '../app/data/recurring';
 
 const MAX_RECURRING_COUNT = 600;
 const MAX_WINDOW_DAYS = 36500;
@@ -50,6 +51,7 @@ export const localDateStringSchema = z
 export const directionSchema = z.enum(['income', 'expense']);
 export const supportedCurrencySchema = z.enum(['USD', 'BRL']);
 export const supportedLocaleSchema = z.enum(['en-US', 'pt-BR']);
+export const recurringScopeSchema = z.enum(RECURRING_SCOPES);
 
 export const recurrenceLimitSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('infinite') }),
@@ -147,6 +149,13 @@ export const serializedEditingTargetSchema = z
       kind: z.literal('recurring'),
       ruleId: z.string().min(1).max(200),
       series: z.array(serializedTransactionSchema).max(MAX_RECURRING_COUNT),
+      anchorTransaction: serializedTransactionSchema.optional(),
+      generatedIds: z
+        .object({
+          ruleId: z.string().min(1).max(200).optional(),
+          txIds: z.array(z.string().min(1).max(200)).max(MAX_RECURRING_COUNT).optional(),
+        })
+        .optional(),
     }),
   ])
   .nullable()
@@ -222,13 +231,14 @@ export const rpcRequestSchema = z.discriminatedUnion('action', [
     payload: z.object({
       draft: serializedTransactionDraftSchema,
       editingTarget: serializedEditingTargetSchema,
+      scope: recurringScopeSchema.optional(),
     }),
   }),
   z.object({
     action: z.literal('deleteTransactionTarget'),
     payload: z.object({
       target: serializedTransactionSchema,
-      scope: z.enum(['only-this', 'this-and-future', 'all']).optional(),
+      scope: recurringScopeSchema.optional(),
     }),
   }),
   z.object({

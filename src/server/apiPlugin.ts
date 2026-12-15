@@ -386,7 +386,7 @@ export function createFinanceApiMiddleware(
             const editingTarget = deserializeEditingTarget(
               request.payload.editingTarget as SerializedEditingTarget | null | undefined,
             );
-            const result = await repository.saveTransactionDraft(draft, editingTarget);
+            const result = await repository.saveTransactionDraft(draft, editingTarget, request.payload.scope);
             respond(
               200,
               {
@@ -401,8 +401,7 @@ export function createFinanceApiMiddleware(
 
           case 'deleteTransactionTarget': {
             const target = deserializeTransaction(request.payload.target as SerializedTransaction);
-            const scope = request.payload.scope as 'only-this' | 'this-and-future' | 'all' | undefined;
-            const result = await repository.deleteTransactionTarget(target, scope);
+            const result = await repository.deleteTransactionTarget(target, request.payload.scope);
             respond(
               200,
               {

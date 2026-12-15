@@ -187,4 +187,96 @@ describe('SqliteFinanceRepository Integration', () => {
       expect(ruleAfter?.canceledAt).toEqual(cancelDate);
     });
   });
+
+  describe('saveTransactionDraft recurring edit scopes', () => {
+    it('preserves original startDate on scope=all when editing mid-series without date change', async () => {
+      const created = await dbCtx.repo.saveTransactionDraft({
+        kind: 'recurring',
+        startDate: parseLocalDate('2026-01-15'),
+        value: 1500,
+        frequency: 'monthly',
+        limit: { kind: 'count', count: 3 },
+        transaction: {
+          description: 'Gym',
+          typeId: 'food-dining',
+          direction: 'expense',
+          currency: 'USD',
+          accountId: 'boa',
+        },
+      });
+      const rule = created.recurringRules.find(r => r.description === 'Gym')!;
+      const series = created.transactions
+        .filter(t => t.recurring?.ruleId === rule.id)
+        .sort((a, b) => a.date.getTime() - b.date.getTime());
+
+      const updated = await dbCtx.repo.saveTransactionDraft(
+        {
+          kind: 'recurring',
+          startDate: series[1].date,
+          value: 1800,
+          frequency: 'monthly',
+          limit: { kind: 'count', count: 3 },
+          transaction: {
+            description: 'Gym Plus',
+            typeId: 'food-dining',
+            direction: 'expense',
+            currency: 'USD',
+            accountId: 'boa',
+          },
+        },
+        { kind: 'recurring', ruleId: rule.id, series, anchorTransaction: series[1] },
+        'all',
+      );
+
+      const updatedRule = updated.recurringRules.find(r => r.id === rule.id)!;
+      expect(updatedRule.description).toBe('Gym Plus');
+      expect(updatedRule.value).toBe(1800);
+      expect(updatedRule.startDate).toEqual(parseLocalDate('2026-01-15'));
+    });
+
+    it('falls back to updating in-place when this-and-future is used on the first occurrence', async () => {
+      const created = await dbCtx.repo.saveTransactionDraft({
+        kind: 'recurring',
+        startDate: parseLocalDate('2026-02-10'),
+        value: 1000,
+        frequency: 'monthly',
+        limit: { kind: 'count', count: 3 },
+        transaction: {
+          description: 'Music',
+          typeId: 'food-dining',
+          direction: 'expense',
+          currency: 'USD',
+          accountId: 'boa',
+        },
+      });
+      const rule = created.recurringRules.find(r => r.description === 'Music')!;
+      const series = created.transactions
+        .filter(t => t.recurring?.ruleId === rule.id)
+        .sort((a, b) => a.date.getTime() - b.date.getTime());
+
+      const updated = await dbCtx.repo.saveTransactionDraft(
+        {
+          kind: 'recurring',
+          startDate: parseLocalDate('2026-02-12'),
+          value: 1200,
+          frequency: 'monthly',
+          limit: { kind: 'count', count: 3 },
+          transaction: {
+            description: 'Music HiFi',
+            typeId: 'food-dining',
+            direction: 'expense',
+            currency: 'USD',
+            accountId: 'boa',
+          },
+        },
+        { kind: 'recurring', ruleId: rule.id, series, anchorTransaction: series[0] },
+        'this-and-future',
+      );
+
+      expect(updated.recurringRules.filter(r => r.description.startsWith('Music'))).toHaveLength(1);
+      const updatedRule = updated.recurringRules.find(r => r.id === rule.id)!;
+      expect(updatedRule.status).toBe('active');
+      expect(updatedRule.startDate).toEqual(parseLocalDate('2026-02-12'));
+    });
+  });
 });

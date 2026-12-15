@@ -43,7 +43,12 @@ import {
   createTransactionId,
 } from '../app/data/transactions';
 import { buildInstallments } from '../app/data/installments';
-import { type RecurringRule, buildRecurringTransactions } from '../app/data/recurring';
+import {
+  type RecurringRule,
+  type RecurringScope,
+  buildRecurringTransactions,
+  planRecurringEdit,
+} from '../app/data/recurring';
 import { buildStatements } from '../app/data/cardStatements';
 import { type GoalCategory } from '../app/data/goals';
 import { addDays, getToday, parseLocalDate, toLocalDateString } from '../app/data/dates';
@@ -630,7 +635,11 @@ export class SqliteRepository implements FinanceRepository {
       .run();
   }
 
-  saveTransactionDraft(draft: TransactionDraft, editingTarget?: EditingTarget | null): Promise<SaveTransactionResult> {
+  saveTransactionDraft(
+    draft: TransactionDraft,
+    editingTarget?: EditingTarget | null,
+    scope: RecurringScope = 'all',
+  ): Promise<SaveTransactionResult> {
     const settings = this.loadSettingsFromDb();
     const nowIso = new Date().toISOString();
 
@@ -638,6 +647,8 @@ export class SqliteRepository implements FinanceRepository {
       let existingIds: string[] = [];
       let groupId = createTransactionId();
       let transferId = createTransactionId();
+      let handledRecurringEdit = false;
+      let originalRule: RecurringRule | undefined;
 
       if (editingTarget) {
         if (editingTarget.kind === 'single') {
@@ -676,116 +687,248 @@ export class SqliteRepository implements FinanceRepository {
             )
             .run();
         } else if (editingTarget.kind === 'recurring') {
-          existingIds = editingTarget.series.map(t => t.id);
-          this.conn.db
-            .delete(schema.transactions)
+          const ruleRow = this.conn.db
+            .select()
+            .from(schema.recurringRules)
             .where(
               and(
-                eq(schema.transactions.workspaceId, this.workspaceId),
-                eq(schema.transactions.recurringRuleId, editingTarget.ruleId),
+                eq(schema.recurringRules.workspaceId, this.workspaceId),
+                eq(schema.recurringRules.id, editingTarget.ruleId),
               ),
             )
-            .run();
-          if (draft.kind !== 'recurring') {
-            this.conn.db
-              .delete(schema.recurringRules)
+            .get();
+
+          if (ruleRow) {
+            originalRule = {
+              id: ruleRow.id,
+              description: ruleRow.description,
+              value: ruleRow.amountCents,
+              currency: ruleRow.currency as SupportedCurrency,
+              direction: ruleRow.direction as Direction,
+              typeId: ruleRow.typeId,
+              accountId: ruleRow.accountId,
+              ...(ruleRow.paymentMethodId ? { paymentMethodId: ruleRow.paymentMethodId } : {}),
+              startDate: parseLocalDate(ruleRow.startDate),
+              frequency: 'monthly',
+              limit:
+                ruleRow.limitKind === 'count' && ruleRow.limitCount !== null
+                  ? { kind: 'count', count: ruleRow.limitCount }
+                  : { kind: 'infinite' },
+              status: ruleRow.status as 'active' | 'canceled',
+              createdAt: parseLocalDate(ruleRow.createdAt),
+              ...(ruleRow.canceledAt ? { canceledAt: parseLocalDate(ruleRow.canceledAt) } : {}),
+            };
+          }
+
+          if (draft.kind === 'recurring') {
+            const anchorTx = editingTarget.anchorTransaction ?? editingTarget.series[0];
+            if (anchorTx) {
+              handledRecurringEdit = true;
+              const ruleRows = this.conn.db
+                .select()
+                .from(schema.transactions)
+                .where(
+                  and(
+                    eq(schema.transactions.workspaceId, this.workspaceId),
+                    eq(schema.transactions.recurringRuleId, editingTarget.ruleId),
+                  ),
+                )
+                .orderBy(asc(schema.transactions.date))
+                .all();
+              const ruleTransactions = ruleRows.map(mapRowToTransaction);
+              let txIdIdx = 0;
+              const plan = planRecurringEdit({
+                draft,
+                ruleId: editingTarget.ruleId,
+                scope,
+                anchorTx,
+                originalRule,
+                ruleTransactions,
+                today: getToday(),
+                generateId: () => editingTarget.generatedIds?.txIds?.[txIdIdx++] ?? createTransactionId(),
+                generateRuleId: () => editingTarget.generatedIds?.ruleId ?? createTransactionId(),
+              });
+
+              if (plan.deleteTransactionIds.length > 0) {
+                this.conn.db
+                  .delete(schema.transactions)
+                  .where(
+                    and(
+                      eq(schema.transactions.workspaceId, this.workspaceId),
+                      inArray(schema.transactions.id, plan.deleteTransactionIds),
+                    ),
+                  )
+                  .run();
+              }
+
+              for (const rule of plan.upsertRules) {
+                const values = {
+                  description: rule.description,
+                  amountCents: rule.value,
+                  currency: rule.currency,
+                  direction: rule.direction,
+                  typeId: rule.typeId,
+                  accountId: rule.accountId,
+                  paymentMethodId: rule.paymentMethodId ?? null,
+                  startDate: toLocalDateString(rule.startDate),
+                  frequency: rule.frequency,
+                  limitKind: rule.limit.kind,
+                  limitCount: rule.limit.kind === 'count' ? rule.limit.count : null,
+                  status: rule.status,
+                  createdAt: toLocalDateString(rule.createdAt),
+                  canceledAt: rule.canceledAt ? toLocalDateString(rule.canceledAt) : null,
+                };
+                if (rule.id === editingTarget.ruleId && originalRule) {
+                  this.conn.db
+                    .update(schema.recurringRules)
+                    .set(values)
+                    .where(
+                      and(
+                        eq(schema.recurringRules.workspaceId, this.workspaceId),
+                        eq(schema.recurringRules.id, rule.id),
+                      ),
+                    )
+                    .run();
+                } else {
+                  this.conn.db
+                    .insert(schema.recurringRules)
+                    .values({ id: rule.id, workspaceId: this.workspaceId, ...values })
+                    .run();
+                }
+              }
+
+              for (const tx of plan.upsertTransactions) {
+                this.insertTransactionModel(tx, nowIso);
+              }
+            }
+          }
+
+          if (!handledRecurringEdit) {
+            const allRuleRows = this.conn.db
+              .select({ id: schema.transactions.id })
+              .from(schema.transactions)
               .where(
                 and(
-                  eq(schema.recurringRules.workspaceId, this.workspaceId),
-                  eq(schema.recurringRules.id, editingTarget.ruleId),
+                  eq(schema.transactions.workspaceId, this.workspaceId),
+                  eq(schema.transactions.recurringRuleId, editingTarget.ruleId),
+                ),
+              )
+              .orderBy(asc(schema.transactions.date))
+              .all();
+            existingIds = allRuleRows.length > 0 ? allRuleRows.map(r => r.id) : editingTarget.series.map(t => t.id);
+            this.conn.db
+              .delete(schema.transactions)
+              .where(
+                and(
+                  eq(schema.transactions.workspaceId, this.workspaceId),
+                  eq(schema.transactions.recurringRuleId, editingTarget.ruleId),
                 ),
               )
               .run();
+            if (draft.kind !== 'recurring') {
+              this.conn.db
+                .delete(schema.recurringRules)
+                .where(
+                  and(
+                    eq(schema.recurringRules.workspaceId, this.workspaceId),
+                    eq(schema.recurringRules.id, editingTarget.ruleId),
+                  ),
+                )
+                .run();
+            }
           }
         }
       }
 
-      if (draft.kind === 'single') {
-        const id = existingIds[0] ?? createTransactionId();
-        this.insertTransactionModel({ ...draft.transaction, id }, nowIso);
-      } else if (draft.kind === 'transfer') {
-        const ids: [string, string] = [
-          existingIds[0] ?? createTransactionId(),
-          existingIds[1] ?? createTransactionId(),
-        ];
-        const fromAcc = findAccount(settings, draft.fromAccountId);
-        const toAcc = findAccount(settings, draft.toAccountId);
-        const legs = buildTransferLegs(draft, transferId, ids, {
-          fromName: fromAcc?.name,
-          toName: toAcc?.name,
-        });
-        this.insertTransactionModel(legs[0], nowIso);
-        this.insertTransactionModel(legs[1], nowIso);
-      } else if (draft.kind === 'installments') {
-        if (!isCreditCard(settings, draft.transaction.paymentMethodId)) {
+      if (!handledRecurringEdit) {
+        if (draft.kind === 'single') {
           const id = existingIds[0] ?? createTransactionId();
-          this.insertTransactionModel(
-            {
-              ...draft.transaction,
-              id,
-              date: draft.firstDate,
-              value: draft.totalValue,
-            },
-            nowIso,
-          );
-        } else {
-          const ids = Array.from({ length: draft.count }, (_, i) => existingIds[i] ?? createTransactionId());
-          const newInstallments = buildInstallments(draft, groupId, ids);
-          for (const inst of newInstallments) {
+          this.insertTransactionModel({ ...draft.transaction, id }, nowIso);
+        } else if (draft.kind === 'transfer') {
+          const ids: [string, string] = [
+            existingIds[0] ?? createTransactionId(),
+            existingIds[1] ?? createTransactionId(),
+          ];
+          const fromAcc = findAccount(settings, draft.fromAccountId);
+          const toAcc = findAccount(settings, draft.toAccountId);
+          const legs = buildTransferLegs(draft, transferId, ids, {
+            fromName: fromAcc?.name,
+            toName: toAcc?.name,
+          });
+          this.insertTransactionModel(legs[0], nowIso);
+          this.insertTransactionModel(legs[1], nowIso);
+        } else if (draft.kind === 'installments') {
+          if (!isCreditCard(settings, draft.transaction.paymentMethodId)) {
+            const id = existingIds[0] ?? createTransactionId();
+            this.insertTransactionModel(
+              {
+                ...draft.transaction,
+                id,
+                date: draft.firstDate,
+                value: draft.totalValue,
+              },
+              nowIso,
+            );
+          } else {
+            const ids = Array.from({ length: draft.count }, (_, i) => existingIds[i] ?? createTransactionId());
+            const newInstallments = buildInstallments(draft, groupId, ids);
+            for (const inst of newInstallments) {
+              this.insertTransactionModel(inst, nowIso);
+            }
+          }
+        } else if (draft.kind === 'recurring') {
+          const isExistingRule = editingTarget && editingTarget.kind === 'recurring';
+          let ruleId = createTransactionId();
+          if (isExistingRule) {
+            ruleId = editingTarget.ruleId;
+            this.conn.db
+              .delete(schema.recurringRules)
+              .where(and(eq(schema.recurringRules.workspaceId, this.workspaceId), eq(schema.recurringRules.id, ruleId)))
+              .run();
+          }
+
+          const newRule: RecurringRule = {
+            id: ruleId,
+            description: draft.transaction.description,
+            value: draft.value,
+            currency: draft.transaction.currency,
+            direction: draft.transaction.direction,
+            typeId: draft.transaction.typeId,
+            accountId: draft.transaction.accountId,
+            paymentMethodId: draft.transaction.paymentMethodId,
+            startDate: draft.startDate,
+            frequency: draft.frequency,
+            limit: draft.limit,
+            status: 'active',
+            createdAt: originalRule?.createdAt ?? getToday(),
+          };
+
+          this.conn.db
+            .insert(schema.recurringRules)
+            .values({
+              id: newRule.id,
+              workspaceId: this.workspaceId,
+              description: newRule.description,
+              amountCents: newRule.value,
+              currency: newRule.currency,
+              direction: newRule.direction,
+              typeId: newRule.typeId,
+              accountId: newRule.accountId,
+              paymentMethodId: newRule.paymentMethodId ?? null,
+              startDate: toLocalDateString(newRule.startDate),
+              frequency: newRule.frequency,
+              limitKind: newRule.limit.kind,
+              limitCount: newRule.limit.kind === 'count' ? newRule.limit.count : null,
+              status: newRule.status,
+              createdAt: toLocalDateString(newRule.createdAt),
+              canceledAt: null,
+            })
+            .run();
+
+          const newInstances = buildRecurringTransactions(newRule, i => existingIds[i] ?? createTransactionId());
+          for (const inst of newInstances) {
             this.insertTransactionModel(inst, nowIso);
           }
-        }
-      } else if (draft.kind === 'recurring') {
-        let ruleId = createTransactionId();
-        if (editingTarget && editingTarget.kind === 'recurring') {
-          ruleId = editingTarget.ruleId;
-          this.conn.db
-            .delete(schema.recurringRules)
-            .where(and(eq(schema.recurringRules.workspaceId, this.workspaceId), eq(schema.recurringRules.id, ruleId)))
-            .run();
-        }
-
-        const newRule: RecurringRule = {
-          id: ruleId,
-          description: draft.transaction.description,
-          value: draft.value,
-          currency: draft.transaction.currency,
-          direction: draft.transaction.direction,
-          typeId: draft.transaction.typeId,
-          accountId: draft.transaction.accountId,
-          paymentMethodId: draft.transaction.paymentMethodId,
-          startDate: draft.startDate,
-          frequency: draft.frequency,
-          limit: draft.limit,
-          status: 'active',
-          createdAt: getToday(),
-        };
-
-        this.conn.db
-          .insert(schema.recurringRules)
-          .values({
-            id: newRule.id,
-            workspaceId: this.workspaceId,
-            description: newRule.description,
-            amountCents: newRule.value,
-            currency: newRule.currency,
-            direction: newRule.direction,
-            typeId: newRule.typeId,
-            accountId: newRule.accountId,
-            paymentMethodId: newRule.paymentMethodId ?? null,
-            startDate: toLocalDateString(newRule.startDate),
-            frequency: newRule.frequency,
-            limitKind: newRule.limit.kind,
-            limitCount: newRule.limit.kind === 'count' ? newRule.limit.count : null,
-            status: newRule.status,
-            createdAt: toLocalDateString(newRule.createdAt),
-            canceledAt: null,
-          })
-          .run();
-
-        const newInstances = buildRecurringTransactions(newRule, i => existingIds[i] ?? createTransactionId());
-        for (const inst of newInstances) {
-          this.insertTransactionModel(inst, nowIso);
         }
       }
     });

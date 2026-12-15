@@ -11,7 +11,13 @@ import { getToday, toLocalDateString } from '@/data/dates';
 import { type CardStatement, buildStatements } from '@/data/cardStatements';
 import { type CashMovement, type AccountLedger, buildCashMovements, buildLedgers } from '@/data/ledger';
 import { buildInstallments, findInstallmentSeries } from '@/data/installments';
-import { type RecurringRule, buildRecurringTransactions, findRecurringSeries } from '@/data/recurring';
+import {
+  type RecurringRule,
+  type RecurringScope,
+  buildRecurringTransactions,
+  findRecurringSeries,
+  planRecurringEdit,
+} from '@/data/recurring';
 import { getFinanceRepository } from '@/data/repository';
 import type { RpcCallOptions, WorkspaceSnapshot } from '@/data/repository/types';
 import { useSettings } from './SettingsContext';
@@ -31,6 +37,11 @@ export type UndoableRuleActionResult = {
   undo: () => void;
 };
 
+export type UpdateRecurringSeriesResult = {
+  undo: () => void;
+  updatedCount: number;
+};
+
 export type FinanceContextValue = {
   transactions: Transaction[];
   recurringRules: RecurringRule[];
@@ -45,11 +56,17 @@ export type FinanceContextValue = {
   reloadWorkspace: () => Promise<WorkspaceSnapshot>;
   ensureTransactionsLoaded: (fromDate?: Date | null) => Promise<Transaction[]>;
   setTransactions: React.Dispatch<React.SetStateAction<Transaction[]>>;
-  saveTransactionDraft: (draft: TransactionDraft, editingTarget?: EditingTarget | null) => Promise<boolean>;
-  deleteTransactionTarget: (
-    target: Transaction,
-    scope?: 'only-this' | 'this-and-future' | 'all',
-  ) => DeleteTransactionResult;
+  saveTransactionDraft: (
+    draft: TransactionDraft,
+    editingTarget?: EditingTarget | null,
+    scope?: RecurringScope,
+  ) => Promise<boolean>;
+  saveRecurringSeriesEdit: (
+    draft: Extract<TransactionDraft, { kind: 'recurring' }>,
+    editingTarget: Extract<EditingTarget, { kind: 'recurring' }>,
+    scope: 'this-and-future' | 'all',
+  ) => UpdateRecurringSeriesResult;
+  deleteTransactionTarget: (target: Transaction, scope?: RecurringScope) => DeleteTransactionResult;
   cancelRecurringRule: (ruleId: string, effectiveDate?: Date) => UndoableRuleActionResult;
   cancelRecurringRulesForAccount: (accountId: string, effectiveDate?: Date) => void;
   deleteRecurringRule: (ruleId: string) => UndoableRuleActionResult;
@@ -143,6 +160,20 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     >
   >(new Map());
 
+  // Track pending deferred edits for multi-occurrence recurring series edits
+  const pendingEditsRef = useRef<
+    Map<
+      string,
+      {
+        timer: NodeJS.Timeout;
+        commit: (opts?: RpcCallOptions) => Promise<void>;
+        deleteTxIds: Set<string>;
+        upsertTxs: Transaction[];
+        upsertRules: RecurringRule[];
+      }
+    >
+  >(new Map());
+
   const isTxPendingDelete = useCallback((txId: string) => {
     for (const entry of pendingDeletesRef.current.values()) {
       if (entry.removedTxIds.has(txId)) return true;
@@ -150,16 +181,21 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     return false;
   }, []);
 
-  // Filter server results so they don't resurrect entities pending deletion
+  // Filter server results so they don't resurrect entities pending deletion or overwrite pending edits
   const filterPendingTxIds = useCallback((serverTxs: Transaction[]) => {
-    const pendingIds = new Set<string>();
+    const pendingDeleteIds = new Set<string>();
     for (const entry of pendingDeletesRef.current.values()) {
       for (const id of entry.removedTxIds) {
-        pendingIds.add(id);
+        pendingDeleteIds.add(id);
       }
     }
-    if (pendingIds.size === 0) return serverTxs;
-    return serverTxs.filter(tx => !pendingIds.has(tx.id));
+    let result = pendingDeleteIds.size === 0 ? serverTxs : serverTxs.filter(tx => !pendingDeleteIds.has(tx.id));
+
+    for (const entry of pendingEditsRef.current.values()) {
+      const replaceIds = new Set<string>([...entry.deleteTxIds, ...entry.upsertTxs.map(t => t.id)]);
+      result = [...result.filter(tx => !replaceIds.has(tx.id)), ...entry.upsertTxs];
+    }
+    return result;
   }, []);
 
   const filterPendingRules = useCallback((serverRules: RecurringRule[]) => {
@@ -173,18 +209,41 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
         canceledPatches.set(id, canceledAt);
       }
     }
-    if (deletedRuleIds.size === 0 && canceledPatches.size === 0) return serverRules;
-    return serverRules
-      .filter(r => !deletedRuleIds.has(r.id))
-      .map(r => {
-        const canceledAt = canceledPatches.get(r.id);
-        return canceledAt ? { ...r, status: 'canceled' as const, canceledAt } : r;
-      });
+    let result =
+      deletedRuleIds.size === 0 && canceledPatches.size === 0
+        ? serverRules
+        : serverRules
+            .filter(r => !deletedRuleIds.has(r.id))
+            .map(r => {
+              const canceledAt = canceledPatches.get(r.id);
+              return canceledAt ? { ...r, status: 'canceled' as const, canceledAt } : r;
+            });
+
+    for (const entry of pendingEditsRef.current.values()) {
+      if (entry.upsertRules.length > 0) {
+        const upsertIds = new Set(entry.upsertRules.map(r => r.id));
+        result = [...result.filter(r => !upsertIds.has(r.id)), ...entry.upsertRules];
+      }
+    }
+    return result;
+  }, []);
+
+  const flushPendingEdits = useCallback((opts?: RpcCallOptions): Promise<void> => {
+    if (pendingEditsRef.current.size === 0) return Promise.resolve();
+    const entries = Array.from(pendingEditsRef.current.values());
+    pendingEditsRef.current.clear();
+    return Promise.all(
+      entries.map(entry => {
+        clearTimeout(entry.timer);
+        return entry.commit(opts);
+      }),
+    ).then(() => undefined);
   }, []);
 
   // Flush all pending commits on pagehide using keepalive so nothing is lost on tab/window close
   useEffect(() => {
     function handlePageHide() {
+      void flushPendingEdits({ keepalive: true });
       const entries = Array.from(pendingDeletesRef.current.values());
       pendingDeletesRef.current.clear();
       for (const entry of entries) {
@@ -196,7 +255,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     return () => {
       window.removeEventListener('pagehide', handlePageHide);
     };
-  }, []);
+  }, [flushPendingEdits]);
 
   const refreshLiveRate = useCallback(
     (currentRateState?: { source: string; rate: number | null }, signal?: AbortSignal) => {
@@ -280,11 +339,15 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
   const resetWorkspace = useCallback(
     async (seedMode: 'production' | 'development' = 'development') => {
       financeLogger.warn('Resetting workspace to defaults...', { seedMode });
-      // Cancel all pending deferred deletions before resetting the workspace
+      // Cancel all pending deferred deletions and edits before resetting the workspace
       for (const entry of pendingDeletesRef.current.values()) {
         clearTimeout(entry.timer);
       }
       pendingDeletesRef.current.clear();
+      for (const entry of pendingEditsRef.current.values()) {
+        clearTimeout(entry.timer);
+      }
+      pendingEditsRef.current.clear();
       const reqSeq = ++loadSeqRef.current;
 
       try {
@@ -394,10 +457,15 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
   const ledgers = useMemo(() => buildLedgers(movements, settings), [movements, settings]);
 
   const saveTransactionDraft = useCallback(
-    async (draft: TransactionDraft, editingTarget?: EditingTarget | null): Promise<boolean> => {
+    async (
+      draft: TransactionDraft,
+      editingTarget?: EditingTarget | null,
+      scope: RecurringScope = 'all',
+    ): Promise<boolean> => {
       financeLogger.info('Saving transaction draft:', {
         kind: draft.kind,
         isEditing: Boolean(editingTarget),
+        scope: editingTarget?.kind === 'recurring' ? scope : undefined,
         amountCents:
           draft.kind === 'transfer'
             ? draft.value
@@ -409,6 +477,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
         currency: draft.kind === 'transfer' ? draft.fromCurrency : draft.transaction.currency,
       });
 
+      await flushPendingEdits();
       const mutSeq = ++mutationSeqRef.current;
       const prevTransactions = transactionsRef.current;
       const prevRules = recurringRulesRef.current;
@@ -418,6 +487,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       let existingIds: string[] = [];
       let groupId = createTransactionId();
       let transferId = createTransactionId();
+      let handledRecurringEdit = false;
 
       try {
         if (editingTarget) {
@@ -433,64 +503,94 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
             groupId = editingTarget.series[0]?.installment?.groupId ?? createTransactionId();
             nextTransactions = nextTransactions.filter(tx => tx.installment?.groupId !== groupId);
           } else if (editingTarget.kind === 'recurring') {
-            existingIds = editingTarget.series.map(tx => tx.id);
-            nextTransactions = nextTransactions.filter(tx => tx.recurring?.ruleId !== editingTarget.ruleId);
-            if (draft.kind !== 'recurring') {
-              nextRules = nextRules.filter(r => r.id !== editingTarget.ruleId);
+            if (draft.kind === 'recurring') {
+              const anchorTx = editingTarget.anchorTransaction ?? editingTarget.series[0];
+              if (anchorTx) {
+                handledRecurringEdit = true;
+                const plan = planRecurringEdit({
+                  draft,
+                  ruleId: editingTarget.ruleId,
+                  scope,
+                  anchorTx,
+                  originalRule: prevRules.find(r => r.id === editingTarget.ruleId),
+                  ruleTransactions: prevTransactions.filter(tx => tx.recurring?.ruleId === editingTarget.ruleId),
+                  today: getToday(),
+                  generateId: createTransactionId,
+                });
+                const deleteSet = new Set(plan.deleteTransactionIds);
+                nextTransactions = nextTransactions.filter(tx => !deleteSet.has(tx.id));
+                nextTransactions.push(...plan.upsertTransactions);
+                if (plan.upsertRules.length > 0) {
+                  const upsertIds = new Set(plan.upsertRules.map(r => r.id));
+                  nextRules = [...prevRules.filter(r => !upsertIds.has(r.id)), ...plan.upsertRules];
+                }
+              }
+            }
+
+            if (!handledRecurringEdit) {
+              existingIds = editingTarget.series.map(tx => tx.id);
+              nextTransactions = nextTransactions.filter(tx => tx.recurring?.ruleId !== editingTarget.ruleId);
+              if (draft.kind !== 'recurring') {
+                nextRules = nextRules.filter(r => r.id !== editingTarget.ruleId);
+              }
             }
           }
         }
 
-        if (draft.kind === 'single') {
-          const id = existingIds[0] ?? createTransactionId();
-          nextTransactions.push({ ...draft.transaction, id });
-        } else if (draft.kind === 'transfer') {
-          const ids: [string, string] = [
-            existingIds[0] ?? createTransactionId(),
-            existingIds[1] ?? createTransactionId(),
-          ];
-          const fromAcc = findAccount(draft.fromAccountId);
-          const toAcc = findAccount(draft.toAccountId);
-          const legs = buildTransferLegs(draft, transferId, ids, {
-            fromName: fromAcc?.name,
-            toName: toAcc?.name,
-          });
-          nextTransactions.push(legs[0], legs[1]);
-        } else if (draft.kind === 'installments') {
-          if (!isCreditCard(draft.transaction.paymentMethodId)) {
+        if (!handledRecurringEdit) {
+          if (draft.kind === 'single') {
             const id = existingIds[0] ?? createTransactionId();
-            nextTransactions.push({
-              ...draft.transaction,
-              id,
-              date: draft.firstDate,
-              value: draft.totalValue,
+            nextTransactions.push({ ...draft.transaction, id });
+          } else if (draft.kind === 'transfer') {
+            const ids: [string, string] = [
+              existingIds[0] ?? createTransactionId(),
+              existingIds[1] ?? createTransactionId(),
+            ];
+            const fromAcc = findAccount(draft.fromAccountId);
+            const toAcc = findAccount(draft.toAccountId);
+            const legs = buildTransferLegs(draft, transferId, ids, {
+              fromName: fromAcc?.name,
+              toName: toAcc?.name,
             });
-          } else {
-            const ids = Array.from({ length: draft.count }, (_, i) => existingIds[i] ?? createTransactionId());
-            const newInstallments = buildInstallments(draft, groupId, ids);
-            nextTransactions.push(...newInstallments);
+            nextTransactions.push(legs[0], legs[1]);
+          } else if (draft.kind === 'installments') {
+            if (!isCreditCard(draft.transaction.paymentMethodId)) {
+              const id = existingIds[0] ?? createTransactionId();
+              nextTransactions.push({
+                ...draft.transaction,
+                id,
+                date: draft.firstDate,
+                value: draft.totalValue,
+              });
+            } else {
+              const ids = Array.from({ length: draft.count }, (_, i) => existingIds[i] ?? createTransactionId());
+              const newInstallments = buildInstallments(draft, groupId, ids);
+              nextTransactions.push(...newInstallments);
+            }
+          } else if (draft.kind === 'recurring') {
+            const ruleId =
+              editingTarget && editingTarget.kind === 'recurring' ? editingTarget.ruleId : createTransactionId();
+            const originalRule =
+              editingTarget && editingTarget.kind === 'recurring' ? prevRules.find(r => r.id === ruleId) : undefined;
+            const newRule: RecurringRule = {
+              id: ruleId,
+              description: draft.transaction.description,
+              value: draft.value,
+              currency: draft.transaction.currency,
+              direction: draft.transaction.direction,
+              typeId: draft.transaction.typeId,
+              accountId: draft.transaction.accountId,
+              paymentMethodId: draft.transaction.paymentMethodId,
+              startDate: draft.startDate,
+              frequency: draft.frequency,
+              limit: draft.limit,
+              status: 'active',
+              createdAt: originalRule?.createdAt ?? getToday(),
+            };
+            nextRules = [...nextRules.filter(r => r.id !== ruleId), newRule];
+            const newInstances = buildRecurringTransactions(newRule, i => existingIds[i] ?? createTransactionId());
+            nextTransactions.push(...newInstances);
           }
-        } else if (draft.kind === 'recurring') {
-          const ruleId =
-            editingTarget && editingTarget.kind === 'recurring' ? editingTarget.ruleId : createTransactionId();
-          const newRule: RecurringRule = {
-            id: ruleId,
-            description: draft.transaction.description,
-            value: draft.value,
-            currency: draft.transaction.currency,
-            direction: draft.transaction.direction,
-            typeId: draft.transaction.typeId,
-            accountId: draft.transaction.accountId,
-            paymentMethodId: draft.transaction.paymentMethodId,
-            startDate: draft.startDate,
-            frequency: draft.frequency,
-            limit: draft.limit,
-            status: 'active',
-            createdAt: getToday(),
-          };
-          nextRules = [...nextRules.filter(r => r.id !== ruleId), newRule];
-          const newInstances = buildRecurringTransactions(newRule, i => existingIds[i] ?? createTransactionId());
-          nextTransactions.push(...newInstances);
         }
 
         transactionsRef.current = nextTransactions;
@@ -500,7 +600,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
           setRecurringRules(nextRules);
         }
 
-        const result = await getFinanceRepository().saveTransactionDraft(draft, editingTarget);
+        const result = await getFinanceRepository().saveTransactionDraft(draft, editingTarget, scope);
         if (!isMountedRef.current || mutSeq !== mutationSeqRef.current) {
           return true;
         }
@@ -527,11 +627,180 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
         return false;
       }
     },
-    [findAccount, isCreditCard, filterPendingTxIds, filterPendingRules],
+    [findAccount, isCreditCard, filterPendingTxIds, filterPendingRules, flushPendingEdits],
+  );
+
+  const saveRecurringSeriesEdit = useCallback(
+    (
+      draft: Extract<TransactionDraft, { kind: 'recurring' }>,
+      editingTarget: Extract<EditingTarget, { kind: 'recurring' }>,
+      scope: 'this-and-future' | 'all',
+    ): UpdateRecurringSeriesResult => {
+      void flushPendingEdits();
+
+      const prevTransactions = transactionsRef.current;
+      const prevRules = recurringRulesRef.current;
+      const anchorTx = editingTarget.anchorTransaction ?? editingTarget.series[0];
+
+      if (!anchorTx) {
+        return { undo: () => {}, updatedCount: 0 };
+      }
+
+      const plan = planRecurringEdit({
+        draft,
+        ruleId: editingTarget.ruleId,
+        scope,
+        anchorTx,
+        originalRule: prevRules.find(r => r.id === editingTarget.ruleId),
+        ruleTransactions: prevTransactions.filter(tx => tx.recurring?.ruleId === editingTarget.ruleId),
+        today: getToday(),
+        generateId: createTransactionId,
+      });
+
+      const deleteSet = new Set(plan.deleteTransactionIds);
+      const removedOriginals = prevTransactions.filter(tx => deleteSet.has(tx.id));
+      const insertedIds = new Set(plan.upsertTransactions.map(tx => tx.id));
+      const originalRuleBackup = prevRules.find(r => r.id === editingTarget.ruleId);
+      const createdRuleIds = new Set(plan.upsertRules.filter(r => r.id !== editingTarget.ruleId).map(r => r.id));
+      const generatedRuleId = plan.upsertRules.find(r => r.id !== editingTarget.ruleId)?.id;
+      const existingRuleTxIds = new Set(
+        prevTransactions.filter(tx => tx.recurring?.ruleId === editingTarget.ruleId).map(tx => tx.id),
+      );
+      const generatedTxIds = plan.upsertTransactions.filter(tx => !existingRuleTxIds.has(tx.id)).map(tx => tx.id);
+      const targetWithIds: Extract<EditingTarget, { kind: 'recurring' }> =
+        generatedRuleId || generatedTxIds.length > 0
+          ? {
+              ...editingTarget,
+              generatedIds: {
+                ...(generatedRuleId ? { ruleId: generatedRuleId } : {}),
+                ...(generatedTxIds.length > 0 ? { txIds: generatedTxIds } : {}),
+              },
+            }
+          : editingTarget;
+
+      const nextTransactions = [...prevTransactions.filter(tx => !deleteSet.has(tx.id)), ...plan.upsertTransactions];
+      let nextRules = prevRules;
+      if (plan.upsertRules.length > 0) {
+        const upsertIds = new Set(plan.upsertRules.map(r => r.id));
+        nextRules = [...prevRules.filter(r => !upsertIds.has(r.id)), ...plan.upsertRules];
+      }
+
+      transactionsRef.current = nextTransactions;
+      setTransactions(nextTransactions);
+      if (nextRules !== prevRules) {
+        recurringRulesRef.current = nextRules;
+        setRecurringRules(nextRules);
+      }
+
+      const operationKey = `tx-edit-${editingTarget.ruleId}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const updatedCount = Math.max(1, plan.upsertTransactions.length, plan.deleteTransactionIds.length);
+      financeLogger.info('saveRecurringSeriesEdit scheduled:', {
+        ruleId: editingTarget.ruleId,
+        scope,
+        updatedCount,
+      });
+
+      const commit = async (opts?: RpcCallOptions): Promise<void> => {
+        pendingEditsRef.current.delete(operationKey);
+        financeLogger.debug('Committing deferred recurring series edit:', {
+          ruleId: editingTarget.ruleId,
+          scope,
+        });
+        try {
+          const result = await getFinanceRepository().saveTransactionDraft(draft, targetWithIds, scope, opts);
+          if (!isMountedRef.current || opts?.keepalive) return;
+          const filteredTxs = filterPendingTxIds(result.transactions);
+          const filteredRules = filterPendingRules(result.recurringRules);
+          transactionsRef.current = filteredTxs;
+          recurringRulesRef.current = filteredRules;
+          setTransactions(filteredTxs);
+          setRecurringRules(filteredRules);
+          if (result.historicalRollups) {
+            setHistoricalRollups(result.historicalRollups);
+          }
+          financeLogger.info('Deferred recurring series edit persisted successfully:', editingTarget.ruleId);
+        } catch (err) {
+          if (!isMountedRef.current || opts?.keepalive) return;
+          financeLogger.error('Deferred recurring series edit persistence failed:', err);
+          setTransactions(prev => {
+            const withoutInserted = prev.filter(tx => !insertedIds.has(tx.id));
+            const existingIds = new Set(withoutInserted.map(tx => tx.id));
+            const restored = [...withoutInserted, ...removedOriginals.filter(tx => !existingIds.has(tx.id))];
+            transactionsRef.current = restored;
+            return restored;
+          });
+          setRecurringRules(prev => {
+            const withoutCreated = prev.filter(r => !createdRuleIds.has(r.id));
+            if (!originalRuleBackup) {
+              recurringRulesRef.current = withoutCreated;
+              return withoutCreated;
+            }
+            const exists = withoutCreated.some(r => r.id === originalRuleBackup.id);
+            const restored = exists
+              ? withoutCreated.map(r => (r.id === originalRuleBackup.id ? originalRuleBackup : r))
+              : [...withoutCreated, originalRuleBackup];
+            recurringRulesRef.current = restored;
+            return restored;
+          });
+          reportSyncErrorRef.current(err);
+        }
+      };
+
+      const timer = setTimeout(() => {
+        void commit();
+      }, UNDO_WINDOW_MS);
+
+      pendingEditsRef.current.set(operationKey, {
+        timer,
+        commit,
+        deleteTxIds: deleteSet,
+        upsertTxs: plan.upsertTransactions,
+        upsertRules: plan.upsertRules,
+      });
+
+      const undo = () => {
+        const pending = pendingEditsRef.current.get(operationKey);
+        if (!pending) {
+          financeLogger.warn('Undo ignored because series edit was already committed or cleared:', {
+            ruleId: editingTarget.ruleId,
+          });
+          return;
+        }
+        financeLogger.info('Undoing recurring series edit:', { ruleId: editingTarget.ruleId, scope });
+        clearTimeout(pending.timer);
+        pendingEditsRef.current.delete(operationKey);
+
+        setTransactions(prev => {
+          const withoutInserted = prev.filter(tx => !insertedIds.has(tx.id));
+          const existingIds = new Set(withoutInserted.map(tx => tx.id));
+          const restored = [...withoutInserted, ...removedOriginals.filter(tx => !existingIds.has(tx.id))];
+          transactionsRef.current = restored;
+          return restored;
+        });
+
+        setRecurringRules(prev => {
+          const withoutCreated = prev.filter(r => !createdRuleIds.has(r.id));
+          if (!originalRuleBackup) {
+            recurringRulesRef.current = withoutCreated;
+            return withoutCreated;
+          }
+          const exists = withoutCreated.some(r => r.id === originalRuleBackup.id);
+          const restored = exists
+            ? withoutCreated.map(r => (r.id === originalRuleBackup.id ? originalRuleBackup : r))
+            : [...withoutCreated, originalRuleBackup];
+          recurringRulesRef.current = restored;
+          return restored;
+        });
+      };
+
+      return { undo, updatedCount };
+    },
+    [filterPendingTxIds, filterPendingRules, flushPendingEdits],
   );
 
   const deleteTransactionTarget = useCallback(
     (target: Transaction, scope: 'only-this' | 'this-and-future' | 'all' = 'only-this'): DeleteTransactionResult => {
+      void flushPendingEdits();
       const prevTransactions = transactionsRef.current;
       const prevRules = recurringRulesRef.current;
 
@@ -661,11 +930,12 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
         removedCount: Math.max(1, removedTransactions.length),
       };
     },
-    [filterPendingTxIds, filterPendingRules],
+    [filterPendingTxIds, filterPendingRules, flushPendingEdits],
   );
 
   const cancelRecurringRule = useCallback(
     (ruleId: string, effectiveDate: Date = today): UndoableRuleActionResult => {
+      void flushPendingEdits();
       const prevRules = recurringRulesRef.current;
       const prevTransactions = transactionsRef.current;
       const affectedRuleBackup = prevRules.find(r => r.id === ruleId);
@@ -754,11 +1024,12 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
 
       return { undo };
     },
-    [today, filterPendingTxIds, filterPendingRules],
+    [today, filterPendingTxIds, filterPendingRules, flushPendingEdits],
   );
 
   const deleteRecurringRule = useCallback(
     (ruleId: string): UndoableRuleActionResult => {
+      void flushPendingEdits();
       const prevRules = recurringRulesRef.current;
       const prevTransactions = transactionsRef.current;
       const affectedRuleBackup = prevRules.find(r => r.id === ruleId);
@@ -842,7 +1113,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
 
       return { undo };
     },
-    [filterPendingTxIds, filterPendingRules],
+    [filterPendingTxIds, filterPendingRules, flushPendingEdits],
   );
 
   const cancelRecurringRulesForAccount = useCallback(
@@ -908,6 +1179,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       ensureTransactionsLoaded,
       setTransactions,
       saveTransactionDraft,
+      saveRecurringSeriesEdit,
       deleteTransactionTarget,
       cancelRecurringRule,
       cancelRecurringRulesForAccount,
@@ -931,6 +1203,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       reloadWorkspace,
       ensureTransactionsLoaded,
       saveTransactionDraft,
+      saveRecurringSeriesEdit,
       deleteTransactionTarget,
       cancelRecurringRule,
       cancelRecurringRulesForAccount,

@@ -5,6 +5,7 @@ import {
   serializedTransactionDraftSchema,
   serializedTransactionSchema,
   directionSchema,
+  rpcRequestSchema,
 } from '@/../../src/server/rpcSchemas';
 
 describe('Server RPC Zod Validation Schemas', () => {
@@ -133,6 +134,53 @@ describe('Server RPC Zod Validation Schemas', () => {
         },
       };
       expect(serializedTransactionDraftSchema.safeParse(validRecurring).success).toBe(true);
+    });
+
+    it('validates saveTransactionDraft RPC with recurring edit scope and anchorTransaction', () => {
+      const baseTx = {
+        id: 'tx-2',
+        date: '2026-05-01',
+        description: 'Streaming',
+        typeId: 'bills',
+        direction: 'expense',
+        value: 1200,
+        currency: 'USD',
+        accountId: 'card-1',
+        recurring: { ruleId: 'rule-1', iteration: 2, frequency: 'monthly' },
+      };
+      const validPayload = {
+        action: 'saveTransactionDraft',
+        payload: {
+          draft: {
+            kind: 'recurring',
+            startDate: '2026-05-01',
+            value: 1500,
+            frequency: 'monthly',
+            limit: { kind: 'infinite' },
+            transaction: {
+              direction: 'expense',
+              currency: 'USD',
+              description: 'Streaming',
+              accountId: 'card-1',
+              typeId: 'bills',
+            },
+          },
+          editingTarget: {
+            kind: 'recurring',
+            ruleId: 'rule-1',
+            series: [baseTx],
+            anchorTransaction: baseTx,
+          },
+          scope: 'this-and-future',
+        },
+      };
+      expect(rpcRequestSchema.safeParse(validPayload).success).toBe(true);
+
+      const invalidScopePayload = {
+        ...validPayload,
+        payload: { ...validPayload.payload, scope: 'future-only' },
+      };
+      expect(rpcRequestSchema.safeParse(invalidScopePayload).success).toBe(false);
     });
   });
 });

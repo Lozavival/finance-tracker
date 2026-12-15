@@ -68,7 +68,13 @@ export type SerializedEditingTarget =
   | { kind: 'single'; transaction: SerializedTransaction }
   | { kind: 'transfer'; outgoing: SerializedTransaction; incoming: SerializedTransaction }
   | { kind: 'installments'; series: SerializedTransaction[] }
-  | { kind: 'recurring'; ruleId: string; series: SerializedTransaction[] };
+  | {
+      kind: 'recurring';
+      ruleId: string;
+      series: SerializedTransaction[];
+      anchorTransaction?: SerializedTransaction;
+      generatedIds?: { ruleId?: string; txIds?: string[] };
+    };
 
 export function serializeAccount(acc: AccountConfig): SerializedAccountConfig {
   return {
@@ -229,6 +235,8 @@ export function serializeEditingTarget(target?: EditingTarget | null): Serialize
     kind: 'recurring',
     ruleId: target.ruleId,
     series: target.series.map(serializeTransaction),
+    ...(target.anchorTransaction ? { anchorTransaction: serializeTransaction(target.anchorTransaction) } : {}),
+    ...(target.generatedIds ? { generatedIds: target.generatedIds } : {}),
   };
 }
 
@@ -254,5 +262,7 @@ export function deserializeEditingTarget(raw?: SerializedEditingTarget | null): 
     kind: 'recurring',
     ruleId: raw.ruleId,
     series: raw.series.map(deserializeTransaction),
+    ...(raw.anchorTransaction ? { anchorTransaction: deserializeTransaction(raw.anchorTransaction) } : {}),
+    ...(raw.generatedIds ? { generatedIds: raw.generatedIds } : {}),
   };
 }
