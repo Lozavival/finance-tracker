@@ -30,9 +30,13 @@ describe('RecurringRulesDialog Component', () => {
       expect(screen.getByText('Salary Deposit')).toBeInTheDocument();
     });
 
+    // Active cards omit redundant status badge and helper text
+    expect(screen.queryByText(/^active$/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/generates monthly transactions/i)).not.toBeInTheDocument();
+
     // Canceled rule is hidden by default inside the collapsible bottom section
     expect(screen.queryByText('Rent')).not.toBeInTheDocument();
-    const toggleBtn = screen.getByRole('button', { name: /show canceled \(1\)/i });
+    const toggleBtn = screen.getByRole('button', { name: /show canceled/i });
     expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
 
     const editButtons = screen.getAllByRole('button', { name: /^edit$/i });
@@ -43,10 +47,12 @@ describe('RecurringRulesDialog Component', () => {
     expect(onEditRule).toHaveBeenCalledTimes(1);
     expect(onEditRule).toHaveBeenCalledWith(expect.objectContaining({ id: 'rule-salary', status: 'active' }));
 
-    // Expanding the canceled section reveals the canceled rule (without Edit)
+    // Expanding the canceled section reveals the canceled rule without redundant badge/helper text (and without Edit)
     fireEvent.click(toggleBtn);
     expect(toggleBtn).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByText('Rent')).toBeInTheDocument();
+    expect(screen.queryByText(/^canceled$/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/past transactions preserved/i)).not.toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /^edit$/i })).toHaveLength(1);
   });
 
@@ -65,7 +71,7 @@ describe('RecurringRulesDialog Component', () => {
       expect(screen.getByText(/no recurring rules active/i)).toBeInTheDocument();
     });
 
-    expect(screen.getByRole('button', { name: /show canceled \(2\)/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /show canceled/i })).toBeInTheDocument();
     expect(screen.queryByText('Salary Deposit')).not.toBeInTheDocument();
     expect(screen.queryByText('Rent')).not.toBeInTheDocument();
   });

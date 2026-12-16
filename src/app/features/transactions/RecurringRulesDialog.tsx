@@ -12,7 +12,8 @@ import {
   AlertDialogTitle,
 } from '@/components/primitives/alert-dialog';
 import { Button } from '@/components/primitives/button';
-import { CategoryChip } from '@/components/shared/CategoryChip';
+import { COLOR_CONFIG } from '@/data/settings';
+import { getIcon } from '@/data/icons';
 import { useFinance } from '@/state/FinanceContext';
 import { useSettings } from '@/state/SettingsContext';
 import { useNotify } from '@/state/NotificationsContext';
@@ -45,6 +46,13 @@ export function RecurringRulesDialog({
   const activeRules = recurringRules.filter(rule => rule.status === 'active');
   const canceledRules = recurringRules.filter(rule => rule.status !== 'active');
 
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) {
+      setShowCanceled(false);
+    }
+    onOpenChange(nextOpen);
+  };
+
   const renderRuleCard = (rule: RecurringRule) => {
     const account = findAccount(rule.accountId);
     const typeConfig = findType(rule.typeId);
@@ -55,7 +63,7 @@ export function RecurringRulesDialog({
     return (
       <div
         key={rule.id}
-        className={`p-3.5 sm:p-4 rounded-xl border border-border bg-foreground/5 hover:border-theme-cyan/30 transition-all space-y-2.5${
+        className={`p-3 sm:p-3.5 rounded-xl border border-border bg-foreground/5 hover:border-theme-cyan/30 transition-all space-y-2${
           !isActive ? ' opacity-80' : ''
         }`}
       >
@@ -63,15 +71,6 @@ export function RecurringRulesDialog({
           <div className="space-y-1.5 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="font-semibold text-sm text-foreground truncate">{rule.description}</span>
-              <span
-                className={`text-[10px] font-medium px-2 py-0.5 rounded-full border ${
-                  isActive
-                    ? 'bg-theme-green/10 text-theme-green border-theme-green/30'
-                    : 'bg-muted text-muted-foreground border-border'
-                }`}
-              >
-                {isActive ? t('transactions.statusActive') : t('transactions.statusCanceled')}
-              </span>
               <span
                 className={`text-[10px] font-medium px-2 py-0.5 rounded-full border ${
                   rule.limit.kind === 'count'
@@ -84,26 +83,31 @@ export function RecurringRulesDialog({
                   : t('transactions.ongoing')}
               </span>
             </div>
-            <div className="flex items-center gap-2 flex-wrap text-xs text-muted-foreground">
-              {typeConfig && <CategoryChip typeConfig={typeConfig} size="sm" />}
+
+            <div className="flex items-center gap-x-2 gap-y-1 flex-wrap text-xs text-muted-foreground">
+              {typeConfig &&
+                (() => {
+                  const colorMeta = COLOR_CONFIG[typeConfig.color] ?? COLOR_CONFIG.slate;
+                  const TypeIcon = getIcon(typeConfig.icon);
+                  return (
+                    <span className="inline-flex items-center gap-1.5 min-w-0">
+                      <TypeIcon className="w-3.5 h-3.5 shrink-0" style={{ color: colorMeta.textColor }} />
+                      <span className="truncate text-foreground/80">{typeConfig.name}</span>
+                    </span>
+                  );
+                })()}
               {account && (
                 <span className="inline-flex items-center gap-1.5">
-                  • <span>{account.name}</span>
-                  <span className="text-[10px] font-mono px-1 py-0.5 rounded bg-foreground/10 text-muted-foreground uppercase">
-                    {ruleCurrency}
-                  </span>
+                  {typeConfig && <span>•</span>}
+                  <span>{account.name}</span>
                 </span>
               )}
-              <span className="inline-flex items-center gap-1">
-                <Calendar className="w-3 h-3" />
-                <span>{t('transactions.startsOn', { date: formatDate(rule.startDate) })}</span>
-              </span>
             </div>
           </div>
 
           <div className="text-right shrink-0">
             <div
-              className={`text-base font-bold tracking-tight tabular-nums ${
+              className={`text-sm sm:text-base font-bold tracking-tight tabular-nums ${
                 isIncome ? 'text-theme-green' : 'text-foreground'
               }`}
             >
@@ -114,11 +118,12 @@ export function RecurringRulesDialog({
           </div>
         </div>
 
-        <div className="pt-2 border-t border-border/40 flex flex-wrap items-center justify-between gap-2">
-          <div className="text-[11px] text-muted-foreground truncate">
-            {isActive ? t('transactions.ruleActiveDesc') : t('transactions.ruleCanceledDesc')}
+        <div className="pt-1.5 border-t border-border/40 flex flex-wrap items-center justify-between gap-2">
+          <div className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+            <Calendar className="w-3 h-3 shrink-0" />
+            <span>{t('transactions.startsOn', { date: formatDate(rule.startDate) })}</span>
           </div>
-          <div className="flex items-center gap-1 shrink-0">
+          <div className="flex items-center gap-0.5 shrink-0">
             {isActive && (
               <>
                 <Button
@@ -126,9 +131,9 @@ export function RecurringRulesDialog({
                   variant="ghost"
                   size="sm"
                   onClick={() => onEditRule(rule)}
-                  className="h-7 px-2 text-xs text-muted-foreground hover:text-theme-cyan hover:bg-theme-cyan/10 gap-1"
+                  className="h-6 px-1.5 text-[11px] text-muted-foreground hover:text-theme-cyan hover:bg-theme-cyan/10 gap-1"
                 >
-                  <Pencil className="w-3.5 h-3.5" />
+                  <Pencil className="w-3 h-3" />
                   <span>{t('common.edit')}</span>
                 </Button>
                 <Button
@@ -136,9 +141,9 @@ export function RecurringRulesDialog({
                   variant="ghost"
                   size="sm"
                   onClick={() => setRuleToCancel(rule)}
-                  className="h-7 px-2 text-xs text-muted-foreground hover:text-theme-orange hover:bg-theme-orange/10 gap-1"
+                  className="h-6 px-1.5 text-[11px] text-muted-foreground hover:text-theme-orange hover:bg-theme-orange/10 gap-1"
                 >
-                  <Ban className="w-3.5 h-3.5" />
+                  <Ban className="w-3 h-3" />
                   <span>{t('transactions.stopRecurrence')}</span>
                 </Button>
               </>
@@ -148,9 +153,9 @@ export function RecurringRulesDialog({
               variant="ghost"
               size="sm"
               onClick={() => setRuleToDelete(rule)}
-              className="h-7 px-2 text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10 gap-1"
+              className="h-6 px-1.5 text-[11px] text-muted-foreground hover:text-destructive hover:bg-destructive/10 gap-1"
             >
-              <Trash2 className="w-3.5 h-3.5" />
+              <Trash2 className="w-3 h-3" />
               <span>{t('common.delete')}</span>
             </Button>
           </div>
@@ -161,7 +166,7 @@ export function RecurringRulesDialog({
 
   return (
     <>
-      <Dialog open={open} onOpenChange={onOpenChange}>
+      <Dialog open={open} onOpenChange={handleOpenChange}>
         <DialogContent
           className={`border-border bg-popover text-foreground sm:max-w-xl max-h-[calc(100dvh-2rem)] flex flex-col p-0 overflow-hidden${childDialogOpen ? ' invisible pointer-events-none' : ''}`}
         >
@@ -225,9 +230,7 @@ export function RecurringRulesDialog({
                           <div className="text-sm font-medium text-foreground truncate">
                             {t('transactions.canceledSectionTitle', { count: canceledRules.length })}
                           </div>
-                          <div className="text-xs text-muted-foreground truncate">
-                            {t('transactions.canceledSectionDesc')}
-                          </div>
+                          <div className="text-xs text-muted-foreground">{t('transactions.canceledSectionDesc')}</div>
                         </div>
                       </div>
                       <Button
@@ -238,9 +241,7 @@ export function RecurringRulesDialog({
                         onClick={() => setShowCanceled(prev => !prev)}
                         className="h-8 gap-1.5 border-border bg-foreground/5 text-foreground hover:bg-foreground/10 text-xs shrink-0"
                       >
-                        {showCanceled
-                          ? t('transactions.hideCanceled')
-                          : t('transactions.showCanceled', { count: canceledRules.length })}
+                        {showCanceled ? t('transactions.hideCanceled') : t('transactions.showCanceled')}
                         <ChevronDown
                           className={`w-3.5 h-3.5 transition-transform ${showCanceled ? 'rotate-180' : ''}`}
                         />

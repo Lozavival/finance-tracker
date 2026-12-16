@@ -309,8 +309,6 @@ export const en = {
     stopRecurrenceTitle: 'Stop recurring transactions?',
     stopRecurrenceDesc:
       'This will stop future recurring transactions for "{description}" from this month onward. Past occurrences will remain in your transaction history.',
-    ruleActiveDesc: 'Generates monthly transactions',
-    ruleCanceledDesc: 'Canceled • Past transactions preserved in history',
     startsOn: 'Starts {date}',
     disableRecurrenceWarning:
       'Disabling recurrence will convert this into a single standalone transaction and permanently remove the recurring rule and all other occurrences.',
@@ -319,11 +317,9 @@ export const en = {
       'This will convert "{description}" into a single standalone transaction and remove the recurring rule and all other scheduled occurrences. Do you want to proceed?',
     convertToSingle: 'Convert to single',
     keepRecurring: 'Keep recurring',
-    statusActive: 'Active',
-    statusCanceled: 'Canceled',
     canceledSectionTitle: 'Canceled Rules ({count})',
     canceledSectionDesc: 'Past transactions remain in your history.',
-    showCanceled: 'Show canceled ({count})',
+    showCanceled: 'Show canceled',
     hideCanceled: 'Hide canceled',
     deleteRecurringTitle: 'Delete recurring transaction?',
     deleteRecurringDesc: '"{description}" is a recurring transaction. How would you like to delete it?',

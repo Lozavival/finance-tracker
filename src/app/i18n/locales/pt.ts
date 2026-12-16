@@ -313,8 +313,6 @@ export const pt: Translations = {
     stopRecurrenceTitle: 'Parar lançamentos recorrentes?',
     stopRecurrenceDesc:
       'Isso interromperá transações futuras de "{description}" a partir deste mês. Lançamentos anteriores serão mantidos no histórico.',
-    ruleActiveDesc: 'Gera lançamentos mensais',
-    ruleCanceledDesc: 'Cancelada • Histórico anterior preservado',
     startsOn: 'Inicia em {date}',
     disableRecurrenceWarning:
       'Desativar a recorrência converterá este lançamento em uma transação única avulsa e removerá a regra recorrente e todas as outras ocorrências.',
@@ -323,11 +321,9 @@ export const pt: Translations = {
       'Isso converterá "{description}" em uma transação única e removerá a regra recorrente e todas as outras ocorrências agendadas. Deseja continuar?',
     convertToSingle: 'Converter em avulsa',
     keepRecurring: 'Manter recorrente',
-    statusActive: 'Ativo',
-    statusCanceled: 'Cancelado',
     canceledSectionTitle: 'Regras Canceladas ({count})',
-    canceledSectionDesc: 'Transações passadas permanecem no seu histórico.',
-    showCanceled: 'Mostrar canceladas ({count})',
+    canceledSectionDesc: 'Transações passadas permanecem no histórico.',
+    showCanceled: 'Mostrar canceladas',
     hideCanceled: 'Ocultar canceladas',
     deleteRecurringTitle: 'Excluir transação recorrente?',
     deleteRecurringDesc: '"{description}" é uma transação recorrente. Como deseja excluí-la?',
