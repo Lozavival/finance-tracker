@@ -9,7 +9,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
       theme={resolvedTheme as ToasterProps['theme']}
-      className="toaster group"
+      className="toaster group !z-[100] pointer-events-auto"
+      toastOptions={{ className: 'pointer-events-auto' }}
       style={
         {
           '--normal-bg': 'var(--popover)',

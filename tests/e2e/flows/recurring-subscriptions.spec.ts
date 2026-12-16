@@ -153,8 +153,14 @@ test.describe('Flow 5: Recurring Subscriptions & Cancellation Cutoff', () => {
 
     await expect(scopeDialog).not.toBeVisible();
     await expect(editRuleDialog).not.toBeVisible();
-    await expect(page.getByRole('button', { name: /undo/i })).toBeVisible();
     await expect(rulesDialog).toBeVisible();
     await expect(rulesDialog.getByText(/updated rule name/i)).toBeVisible();
+
+    // Toast Undo button is clickable above the open dialog and keeps the dialog open
+    const undoButton = page.getByRole('button', { name: /undo/i });
+    await expect(undoButton).toBeVisible();
+    await undoButton.click();
+    await expect(rulesDialog).toBeVisible();
+    await expect(rulesDialog.getByText(/updated rule name/i)).toHaveCount(0);
   });
 });
