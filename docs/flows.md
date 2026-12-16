@@ -116,29 +116,33 @@ This document describes the operational user journeys of the Finance Tracker app
 2. The recurring rules dialog opens displaying all configured recurring rules; user clicks "New rule".
 3. Transaction form opens in recurring mode; user enters description, monthly amount, category, account, optional payment method (for expenses, defaulting to the account's primary method or "None"), start date, and optional recurrence limit (ongoing or fixed number of occurrences).
 4. If required fields are missing or amount is non-positive, validation highlights invalid fields → **END**.
-5. User submits the rule; projected monthly occurrences are generated up to the 24-month horizon (or fixed count), linking each instance to the rule.
+5. User submits the rule (or cancels/closes without saving, which returns to the Recurring Rules dialog); projected monthly occurrences are generated up to the 24-month horizon (or fixed count), linking each instance to the rule, and the Recurring Rules dialog reopens.
 6. The recurring rule and projected occurrences are persisted to database.
 7. Future occurrences populate future monthly transaction tables and integrate into the balance forecasting engine.
 8. The new rule appears as active in the Recurring Rules dialog.
 
-## Flow H: Canceling or Deleting Recurring Rules
+## Flow H: Editing, Canceling, or Deleting Recurring Rules
 
-**When it happens:** User cancels a subscription or wants to completely delete a recurring rule.
+**When it happens:** User updates an active recurring rule directly from the rules list, cancels a subscription, or wants to completely delete a recurring rule.
 
-**Goal:** Cease future recurring occurrences while preserving historical transaction records prior to cancellation date.
+**Goal:** Modify active recurring rule templates across their series, cease future recurring occurrences while preserving historical transaction records prior to cancellation date, or remove a rule entirely.
 
-**Implementation:** `RecurringRulesDialog.open` → `FinanceContext.cancelRecurringRule` | `FinanceContext.deleteRecurringRule` → `SqliteRepository.cancelRecurringRule`
+**Implementation:** `RecurringRulesDialog.open` → `useTransactionActions.openEditRecurringRule` | `FinanceContext.saveRecurringSeriesEdit` | `FinanceContext.cancelRecurringRule` | `FinanceContext.deleteRecurringRule` → `SqliteRepository.saveTransactionDraft` | `SqliteRepository.cancelRecurringRule`
 
 1. User opens the Recurring Rules dialog from `/transactions`.
-2. User finds the target rule and clicks "Stop Recurrence" (or "Delete").
-3. If "Stop Recurrence" is chosen:
+2. User finds the target rule and clicks "Edit" (available on active rules only), "Stop Recurrence" (available on active rules only), or "Delete".
+3. If "Edit" is chosen:
+   - The Recurring Rules dialog closes and the transaction form opens pre-filled with the rule's template, with the monthly recurrence toggle locked on, transfer mode disabled, and a warning banner explaining that changes can be applied from now on or across the entire series.
+   - If user clicks "Cancel" (or closes the form without saving), the Recurring Rules dialog reopens.
+   - User modifies the desired fields, clicks "Save Changes", and chooses between updating from the next scheduled occurrence forward (preserving past occurrences) or updating all occurrences in the series; upon saving, the Recurring Rules dialog reopens.
+4. If "Stop Recurrence" is chosen:
    - A confirmation dialog warns that future occurrences will be stopped while past history is preserved.
    - User confirms; rule status changes to `canceled` effective today.
    - All future occurrences on or after the cutoff date are removed from the ledger, while historical records are preserved.
-4. If "Delete" is chosen:
+5. If "Delete" is chosen:
    - User confirms permanent deletion; the rule and all its generated transactions (past and future) are removed.
-5. A 6-second undo notification appears; if user clicks "Undo", the rule and its occurrences are restored → **END**.
-6. If the 6-second timer expires without user interaction, the change is permanently committed to the database.
+6. A 6-second undo notification appears; if user clicks "Undo", the rule and its occurrences are restored → **END**.
+7. If the 6-second timer expires without user interaction, the change is permanently committed to the database.
 
 ## Flow I: Adding and Configuring Accounts
 

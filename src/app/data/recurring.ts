@@ -385,13 +385,19 @@ export function planRecurringEdit({
   }
 
   if (scope === 'this-and-future') {
-    const anchorDateStr = toLocalDateString(anchorTx.date);
+    const isRuleAnchor = anchorTx.id.startsWith('__rule_');
+    const todayStr = toLocalDateString(today);
+    const splitAnchor = isRuleAnchor ? sortedRuleTxs.find(t => toLocalDateString(t.date) >= todayStr) : anchorTx;
+    const anchorDateStr = splitAnchor ? toLocalDateString(splitAnchor.date) : todayStr;
+    const cutoffDate = splitAnchor ? splitAnchor.date : today;
     const priorTxs = sortedRuleTxs.filter(t => toLocalDateString(t.date) < anchorDateStr);
     const futureTxs = sortedRuleTxs.filter(t => toLocalDateString(t.date) >= anchorDateStr);
-    const priorSlotOffset = resolvePriorOccurrenceOffset(priorTxs.length, anchorTx.recurring?.iteration);
+    const priorSlotOffset = resolvePriorOccurrenceOffset(priorTxs.length, splitAnchor?.recurring?.iteration);
     const nextLimit = resolveThisAndFutureLimit(draft.limit, originalRule, priorSlotOffset);
     const nextStartDate = changed.date
-      ? draft.startDate
+      ? isRuleAnchor && priorSlotOffset > 0 && toLocalDateString(draft.startDate) < anchorDateStr
+        ? addMonthsClamped(draft.startDate, priorSlotOffset)
+        : draft.startDate
       : priorSlotOffset > 0
         ? addMonthsClamped(baseRule.startDate, priorSlotOffset)
         : baseRule.startDate;
@@ -400,7 +406,7 @@ export function planRecurringEdit({
       const canceledOldRule: RecurringRule = {
         ...baseRule,
         status: 'canceled',
-        canceledAt: anchorTx.date,
+        canceledAt: cutoffDate,
       };
       const newRule: RecurringRule = {
         ...mergedTemplate,

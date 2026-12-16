@@ -8,6 +8,7 @@ export type DialogMode = 'income' | 'expense' | 'transfer';
 type DirectionToggleProps = {
   value: DialogMode;
   onChange: (value: DialogMode) => void;
+  disableTransfer?: boolean;
 };
 
 const DIRECTION_OPTIONS = [
@@ -31,7 +32,7 @@ const DIRECTION_OPTIONS = [
   },
 ] as const;
 
-export function DirectionToggle({ value, onChange }: DirectionToggleProps) {
+export function DirectionToggle({ value, onChange, disableTransfer }: DirectionToggleProps) {
   const { t } = useI18n();
 
   return (
@@ -41,17 +42,21 @@ export function DirectionToggle({ value, onChange }: DirectionToggleProps) {
         type="single"
         value={value}
         onValueChange={nextValue => {
-          if (nextValue) onChange(nextValue as DialogMode);
+          if (nextValue && !(disableTransfer && nextValue === 'transfer')) {
+            onChange(nextValue as DialogMode);
+          }
         }}
         aria-label={t('transactions.directionLabel')}
         className="w-full rounded-xl border border-border bg-muted/40 p-1"
       >
         {DIRECTION_OPTIONS.map(({ value: optionValue, labelKey, icon: Icon, activeClass }) => {
           const label = t(labelKey);
+          const isDisabled = Boolean(disableTransfer && optionValue === 'transfer');
           return (
             <ToggleGroupItem
               key={optionValue}
               value={optionValue}
+              disabled={isDisabled}
               aria-label={label}
               className={`h-11 gap-1 rounded-lg px-1.5 text-xs text-muted-foreground transition-all data-[state=on]:bg-background data-[state=on]:shadow-sm sm:gap-2 sm:px-2 sm:text-sm ${activeClass}`}
             >

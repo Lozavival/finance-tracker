@@ -51,7 +51,13 @@ export function OptionSelect<T extends string>({
   return (
     <div className="space-y-2">
       <Label className="text-foreground">{label}</Label>
-      <Select value={value} onValueChange={next => onChange(next as T)} disabled={disabled}>
+      <Select
+        value={value}
+        onValueChange={next => {
+          if (next) onChange(next as T);
+        }}
+        disabled={disabled}
+      >
         <SelectTrigger
           aria-label={label}
           aria-invalid={Boolean(error)}

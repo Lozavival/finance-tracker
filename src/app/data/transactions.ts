@@ -74,6 +74,7 @@ export type EditingTarget =
       series: Transaction[];
       ruleId: string;
       anchorTransaction?: Transaction;
+      isRuleEdit?: boolean;
       generatedIds?: { ruleId?: string; txIds?: string[] };
     };
 

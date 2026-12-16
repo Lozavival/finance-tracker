@@ -419,4 +419,32 @@ describe('useTransactionActions Hook', () => {
       vi.useRealTimers();
     }
   });
+
+  it('openEditRecurringRule loads full history, builds rule anchor, and opens dialog with isRuleEdit', async () => {
+    const { result } = renderHook(
+      () => ({ actions: useTransactionActions(), finance: useFinance() }),
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current.finance.loadStatus).toBe('ready'));
+
+    const activeRule = result.current.finance.recurringRules.find(r => r.status === 'active')!;
+    expect(activeRule).toBeDefined();
+
+    await act(async () => {
+      await result.current.actions.openEditRecurringRule(activeRule);
+    });
+
+    expect(result.current.finance.loadedFromDate).toBeNull();
+    expect(result.current.actions.dialogOpen).toBe(true);
+    expect(result.current.actions.editingTarget).toMatchObject({
+      kind: 'recurring',
+      ruleId: activeRule.id,
+      isRuleEdit: true,
+      anchorTransaction: {
+        id: `__rule_${activeRule.id}__`,
+        description: activeRule.description,
+        value: activeRule.value,
+      },
+    });
+  });
 });

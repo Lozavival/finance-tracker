@@ -621,4 +621,73 @@ describe('TransactionFormDialog Component', () => {
     expect(onSave).toHaveBeenCalledTimes(3);
     expect(onSave.mock.calls[2][1]).toBe('all');
   });
+
+  it('locks recurrence switch, disables transfer, and prompts only for this-and-future or all when isRuleEdit is true', () => {
+    const onSave = vi.fn();
+    const onOpenChange = vi.fn();
+    const ruleAnchor = {
+      id: '__rule_rule-cloud__',
+      date: parseLocalDate('2026-01-15'),
+      description: 'Cloud Storage Rule',
+      typeId: 'bills',
+      direction: 'expense' as const,
+      value: 999,
+      currency: 'USD' as const,
+      accountId: 'test-checking',
+      paymentMethodId: 'debit',
+      recurring: { ruleId: 'rule-cloud', iteration: 1, total: 6, frequency: 'monthly' as const },
+    };
+
+    renderWithProviders(
+      <TransactionFormDialog
+        open={true}
+        editing={{
+          kind: 'recurring',
+          ruleId: 'rule-cloud',
+          series: [],
+          anchorTransaction: ruleAnchor,
+          isRuleEdit: true,
+        }}
+        defaultDate={defaultDate}
+        onOpenChange={onOpenChange}
+        onSave={onSave}
+      />,
+      { initialSettings },
+    );
+
+    expect(screen.getByRole('heading', { name: /edit recurring rule/i })).toBeInTheDocument();
+    expect(screen.getByText(/apply changes from now on \(preserving past occurrences\)/i)).toBeInTheDocument();
+
+    const repeatSwitch = screen.getByRole('switch', { name: /repeat monthly/i });
+    expect(repeatSwitch).toBeChecked();
+    expect(repeatSwitch).toBeDisabled();
+    expect(screen.getByRole('radio', { name: /transfer/i })).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText(/description/i), { target: { value: 'Cloud Storage Pro' } });
+    const saveBtn = screen.getByRole('button', { name: /save changes/i });
+    fireEvent.submit(saveBtn.closest('form')!);
+
+    // Scope confirmation dialog opens with only 'this-and-future' (default) and 'all'
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: /only this occurrence/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /this and all future occurrences/i })).toBeChecked();
+
+    fireEvent.click(screen.getByRole('button', { name: /save changes/i }));
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave.mock.calls[0][0].kind).toBe('recurring');
+    expect(onSave.mock.calls[0][0].transaction.description).toBe('Cloud Storage Pro');
+    expect(onSave.mock.calls[0][1]).toBe('this-and-future');
+
+    // Submit again and pick 'all'
+    fireEvent.submit(saveBtn.closest('form')!);
+    fireEvent.click(screen.getByRole('radio', { name: /all occurrences in this series/i }));
+    fireEvent.click(screen.getByRole('button', { name: /save changes/i }));
+    expect(onSave).toHaveBeenCalledTimes(2);
+    expect(onSave.mock.calls[1][1]).toBe('all');
+
+    // Cancel closes the dialog via onOpenChange(false)
+    fireEvent.click(screen.getByRole('button', { name: /^cancel$/i }));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
 });

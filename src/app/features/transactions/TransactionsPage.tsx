@@ -99,6 +99,7 @@ export function TransactionsPage({ transactions: propTransactions }: Transaction
     initialRecurring,
     openAddDialog,
     openEditDialog,
+    openEditRecurringRule,
     saveTransaction,
     deleteTransaction,
   } = useTransactionActions();
@@ -267,6 +268,10 @@ export function TransactionsPage({ transactions: propTransactions }: Transaction
         open={recurringRulesOpen}
         onOpenChange={setRecurringRulesOpen}
         onAddNew={() => openAddDialog({ recurring: true })}
+        onEditRule={rule => {
+          void openEditRecurringRule(rule);
+        }}
+        childDialogOpen={dialogOpen}
       />
 
       <TransactionDialogs
@@ -278,6 +283,7 @@ export function TransactionsPage({ transactions: propTransactions }: Transaction
         setDeleteTarget={setDeleteTarget}
         defaultDate={getToday()}
         initialRecurring={initialRecurring}
+        stacked={recurringRulesOpen}
         onSave={saveTransaction}
         onDelete={deleteTransaction}
       />

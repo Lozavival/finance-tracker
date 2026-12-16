@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Repeat, Plus, Ban, Trash2, Calendar, AlertCircle } from 'lucide-react';
+import { Repeat, Plus, Pencil, Ban, Trash2, Calendar, AlertCircle } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/primitives/dialog';
 import {
   AlertDialog,
@@ -23,9 +23,17 @@ export type RecurringRulesDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onAddNew: () => void;
+  onEditRule: (rule: RecurringRule) => void;
+  childDialogOpen?: boolean;
 };
 
-export function RecurringRulesDialog({ open, onOpenChange, onAddNew }: RecurringRulesDialogProps) {
+export function RecurringRulesDialog({
+  open,
+  onOpenChange,
+  onAddNew,
+  onEditRule,
+  childDialogOpen = false,
+}: RecurringRulesDialogProps) {
   const { recurringRules, cancelRecurringRule, deleteRecurringRule } = useFinance();
   const notify = useNotify();
   const { findAccount, findType } = useSettings();
@@ -36,7 +44,9 @@ export function RecurringRulesDialog({ open, onOpenChange, onAddNew }: Recurring
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="border-border bg-popover text-foreground sm:max-w-xl max-h-[calc(100dvh-2rem)] flex flex-col p-0 overflow-hidden">
+        <DialogContent
+          className={`border-border bg-popover text-foreground sm:max-w-xl max-h-[calc(100dvh-2rem)] flex flex-col p-0 overflow-hidden${childDialogOpen ? ' invisible pointer-events-none' : ''}`}
+        >
           <DialogHeader className="p-5 border-b border-border pr-12">
             <div className="flex items-center justify-between gap-3">
               <div className="space-y-0.5">
@@ -51,10 +61,7 @@ export function RecurringRulesDialog({ open, onOpenChange, onAddNew }: Recurring
               <Button
                 variant="cyan"
                 size="sm"
-                onClick={() => {
-                  onOpenChange(false);
-                  onAddNew();
-                }}
+                onClick={onAddNew}
                 className="h-8 px-3 gap-1.5 text-xs font-semibold shrink-0 mr-1"
               >
                 <Plus className="w-3.5 h-3.5" />
@@ -144,22 +151,34 @@ export function RecurringRulesDialog({ open, onOpenChange, onAddNew }: Recurring
                       </div>
                     </div>
 
-                    <div className="pt-2 border-t border-border/40 flex items-center justify-between gap-2">
+                    <div className="pt-2 border-t border-border/40 flex flex-wrap items-center justify-between gap-2">
                       <div className="text-[11px] text-muted-foreground truncate">
                         {isActive ? t('transactions.ruleActiveDesc') : t('transactions.ruleCanceledDesc')}
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
                         {isActive && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setRuleToCancel(rule)}
-                            className="h-7 px-2 text-xs text-muted-foreground hover:text-theme-orange hover:bg-theme-orange/10 gap-1"
-                          >
-                            <Ban className="w-3.5 h-3.5" />
-                            <span>{t('transactions.stopRecurrence')}</span>
-                          </Button>
+                          <>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => onEditRule(rule)}
+                              className="h-7 px-2 text-xs text-muted-foreground hover:text-theme-cyan hover:bg-theme-cyan/10 gap-1"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                              <span>{t('common.edit')}</span>
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setRuleToCancel(rule)}
+                              className="h-7 px-2 text-xs text-muted-foreground hover:text-theme-orange hover:bg-theme-orange/10 gap-1"
+                            >
+                              <Ban className="w-3.5 h-3.5" />
+                              <span>{t('transactions.stopRecurrence')}</span>
+                            </Button>
+                          </>
                         )}
                         <Button
                           type="button"

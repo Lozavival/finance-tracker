@@ -16,6 +16,7 @@ export type RecurringFieldProps = {
   count: number | '';
   onCountChange: (count: number | '') => void;
   error?: string;
+  disabled?: boolean;
 };
 
 export function RecurringField({
@@ -26,6 +27,7 @@ export function RecurringField({
   count,
   onCountChange,
   error,
+  disabled,
 }: RecurringFieldProps) {
   const { t } = useI18n();
 
@@ -35,14 +37,17 @@ export function RecurringField({
         <div className="space-y-0.5">
           <Label
             htmlFor="tx-repeat-monthly"
-            className="text-sm font-medium text-foreground flex items-center gap-2 cursor-pointer"
+            className={cn(
+              'text-sm font-medium text-foreground flex items-center gap-2',
+              disabled ? 'cursor-not-allowed opacity-70' : 'cursor-pointer',
+            )}
           >
             <Repeat className="w-4 h-4 text-theme-cyan" />
             <span>{t('transactions.repeatMonthly')}</span>
           </Label>
           <p className="text-xs text-muted-foreground">{t('transactions.repeatMonthlyDesc')}</p>
         </div>
-        <Switch id="tx-repeat-monthly" checked={isRecurring} onCheckedChange={onRecurringChange} />
+        <Switch id="tx-repeat-monthly" checked={isRecurring} onCheckedChange={onRecurringChange} disabled={disabled} />
       </div>
 
       {isRecurring && (

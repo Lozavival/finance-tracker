@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { type Transaction, type TransactionDraft, type EditingTarget } from '@/data/transactions';
-import { type RecurringScope } from '@/data/recurring';
+import { type RecurringRule, type RecurringScope } from '@/data/recurring';
 import { useFinance, findTransferLegs, findInstallmentSeries, findRecurringSeries } from './FinanceContext';
 import { useNotify } from './NotificationsContext';
 import { useI18n } from '@/i18n';
@@ -89,6 +89,48 @@ export function useTransactionActions() {
     setDialogOpen(true);
   }
 
+  async function openEditRecurringRule(rule: RecurringRule) {
+    setInitialRecurring(false);
+    let sourceTransactions = transactions;
+    if (loadedFromDate) {
+      sourceTransactions = await ensureTransactionsLoaded(null);
+    }
+
+    const series = sourceTransactions
+      .filter(tx => tx.recurring?.ruleId === rule.id)
+      .sort(
+        (a, b) => a.date.getTime() - b.date.getTime() || (a.recurring?.iteration ?? 0) - (b.recurring?.iteration ?? 0),
+      );
+
+    const ruleAsAnchor: Transaction = {
+      id: `__rule_${rule.id}__`,
+      description: rule.description,
+      value: rule.value,
+      currency: rule.currency,
+      date: rule.startDate,
+      direction: rule.direction,
+      typeId: rule.typeId,
+      accountId: rule.accountId,
+      ...(rule.paymentMethodId ? { paymentMethodId: rule.paymentMethodId } : {}),
+      recurring: {
+        ruleId: rule.id,
+        iteration: 1,
+        ...(rule.limit.kind === 'count' ? { total: rule.limit.count } : {}),
+        frequency: rule.frequency,
+      },
+    };
+
+    actionsLogger.info('openEditRecurringRule', { ruleId: rule.id, seriesCount: series.length });
+    setEditingTarget({
+      kind: 'recurring',
+      series,
+      ruleId: rule.id,
+      anchorTransaction: ruleAsAnchor,
+      isRuleEdit: true,
+    });
+    setDialogOpen(true);
+  }
+
   function saveTransaction(draft: TransactionDraft, scope?: RecurringScope) {
     const isEdit = editingTarget !== null;
     actionsLogger.info('saveTransaction draft submitted', { kind: draft.kind, isEdit, scope });
@@ -166,6 +208,7 @@ export function useTransactionActions() {
     initialRecurring,
     openAddDialog,
     openEditDialog,
+    openEditRecurringRule,
     saveTransaction,
     deleteTransaction,
   };

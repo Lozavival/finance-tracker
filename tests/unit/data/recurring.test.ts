@@ -491,6 +491,103 @@ describe('Recurring Rules Engine', () => {
       expect(plan.upsertRules[0].paymentMethodId).toBeUndefined();
       expect(plan.upsertTransactions.every(t => t.direction === 'income' && t.typeId === 'salary' && !t.paymentMethodId)).toBe(true);
     });
+
+    it('splits from next scheduled occurrence on this-and-future when anchor is a virtual rule anchor', () => {
+      const series = makeSeries(fixedRule); // Jan 15, Feb 15, Mar 15
+      const ruleAnchor = {
+        ...series[0],
+        id: `__rule_${fixedRule.id}__`,
+        date: fixedRule.startDate,
+      };
+      const plan = planRecurringEdit({
+        draft: {
+          kind: 'recurring',
+          startDate: fixedRule.startDate,
+          value: 4999,
+          frequency: 'monthly',
+          limit: fixedRule.limit,
+          transaction: {
+            description: 'Cloud Plan Pro',
+            direction: fixedRule.direction,
+            typeId: fixedRule.typeId,
+            accountId: fixedRule.accountId,
+            currency: fixedRule.currency,
+            paymentMethodId: fixedRule.paymentMethodId,
+          },
+        },
+        ruleId: fixedRule.id,
+        scope: 'this-and-future',
+        anchorTx: ruleAnchor,
+        originalRule: fixedRule,
+        ruleTransactions: series,
+        today: parseLocalDate('2026-02-01'),
+        generateId: genId,
+        generateRuleId: () => 'rule-split-2',
+      });
+
+      expect(plan.upsertRules).toHaveLength(2);
+      expect(plan.upsertRules[0]).toMatchObject({
+        id: fixedRule.id,
+        status: 'canceled',
+        canceledAt: parseLocalDate('2026-02-15'),
+      });
+      expect(plan.upsertRules[1]).toMatchObject({
+        id: 'rule-split-2',
+        description: 'Cloud Plan Pro',
+        value: 4999,
+        startDate: parseLocalDate('2026-02-15'),
+        limit: { kind: 'count', count: 2 },
+        status: 'active',
+      });
+      expect(plan.upsertTransactions).toHaveLength(2);
+      expect(plan.upsertTransactions.map(t => toLocalDateString(t.date))).toEqual(['2026-02-15', '2026-03-15']);
+    });
+
+    it('advances changed billing day to split month on this-and-future when anchor is a virtual rule anchor', () => {
+      const series = makeSeries(fixedRule); // Jan 15, Feb 15, Mar 15
+      const ruleAnchor = {
+        ...series[0],
+        id: `__rule_${fixedRule.id}__`,
+        date: fixedRule.startDate,
+      };
+      const plan = planRecurringEdit({
+        draft: {
+          kind: 'recurring',
+          startDate: parseLocalDate('2026-01-20'),
+          value: fixedRule.value,
+          frequency: 'monthly',
+          limit: fixedRule.limit,
+          transaction: {
+            description: fixedRule.description,
+            direction: fixedRule.direction,
+            typeId: fixedRule.typeId,
+            accountId: fixedRule.accountId,
+            currency: fixedRule.currency,
+            paymentMethodId: fixedRule.paymentMethodId,
+          },
+        },
+        ruleId: fixedRule.id,
+        scope: 'this-and-future',
+        anchorTx: ruleAnchor,
+        originalRule: fixedRule,
+        ruleTransactions: series,
+        today: parseLocalDate('2026-02-01'),
+        generateId: genId,
+        generateRuleId: () => 'rule-split-day',
+      });
+
+      expect(plan.upsertRules[0]).toMatchObject({
+        id: fixedRule.id,
+        status: 'canceled',
+        canceledAt: parseLocalDate('2026-02-15'),
+      });
+      expect(plan.upsertRules[1]).toMatchObject({
+        id: 'rule-split-day',
+        startDate: parseLocalDate('2026-02-20'),
+        status: 'active',
+      });
+      expect(plan.upsertTransactions.map(t => toLocalDateString(t.date))).toEqual(['2026-02-20', '2026-03-20']);
+    });
   });
 });
 

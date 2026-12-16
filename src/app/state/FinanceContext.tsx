@@ -702,13 +702,14 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
 
       const commit = async (opts?: RpcCallOptions): Promise<void> => {
         pendingEditsRef.current.delete(operationKey);
+        const mutSeq = ++mutationSeqRef.current;
         financeLogger.debug('Committing deferred recurring series edit:', {
           ruleId: editingTarget.ruleId,
           scope,
         });
         try {
           const result = await getFinanceRepository().saveTransactionDraft(draft, targetWithIds, scope, opts);
-          if (!isMountedRef.current || opts?.keepalive) return;
+          if (!isMountedRef.current || opts?.keepalive || mutSeq !== mutationSeqRef.current) return;
           const filteredTxs = filterPendingTxIds(result.transactions);
           const filteredRules = filterPendingRules(result.recurringRules);
           transactionsRef.current = filteredTxs;
@@ -722,26 +723,28 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
         } catch (err) {
           if (!isMountedRef.current || opts?.keepalive) return;
           financeLogger.error('Deferred recurring series edit persistence failed:', err);
-          setTransactions(prev => {
-            const withoutInserted = prev.filter(tx => !insertedIds.has(tx.id));
-            const existingIds = new Set(withoutInserted.map(tx => tx.id));
-            const restored = [...withoutInserted, ...removedOriginals.filter(tx => !existingIds.has(tx.id))];
-            transactionsRef.current = restored;
-            return restored;
-          });
-          setRecurringRules(prev => {
-            const withoutCreated = prev.filter(r => !createdRuleIds.has(r.id));
-            if (!originalRuleBackup) {
-              recurringRulesRef.current = withoutCreated;
-              return withoutCreated;
-            }
-            const exists = withoutCreated.some(r => r.id === originalRuleBackup.id);
-            const restored = exists
-              ? withoutCreated.map(r => (r.id === originalRuleBackup.id ? originalRuleBackup : r))
-              : [...withoutCreated, originalRuleBackup];
-            recurringRulesRef.current = restored;
-            return restored;
-          });
+          if (mutSeq === mutationSeqRef.current) {
+            setTransactions(prev => {
+              const withoutInserted = prev.filter(tx => !insertedIds.has(tx.id));
+              const existingIds = new Set(withoutInserted.map(tx => tx.id));
+              const restored = [...withoutInserted, ...removedOriginals.filter(tx => !existingIds.has(tx.id))];
+              transactionsRef.current = restored;
+              return restored;
+            });
+            setRecurringRules(prev => {
+              const withoutCreated = prev.filter(r => !createdRuleIds.has(r.id));
+              if (!originalRuleBackup) {
+                recurringRulesRef.current = withoutCreated;
+                return withoutCreated;
+              }
+              const exists = withoutCreated.some(r => r.id === originalRuleBackup.id);
+              const restored = exists
+                ? withoutCreated.map(r => (r.id === originalRuleBackup.id ? originalRuleBackup : r))
+                : [...withoutCreated, originalRuleBackup];
+              recurringRulesRef.current = restored;
+              return restored;
+            });
+          }
           reportSyncErrorRef.current(err);
         }
       };

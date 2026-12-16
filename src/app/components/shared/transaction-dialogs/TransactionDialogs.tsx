@@ -13,6 +13,7 @@ export type TransactionDialogsProps = {
   defaultDate: Date;
   defaultAccount?: string;
   initialRecurring?: boolean;
+  stacked?: boolean;
   onSave: (draft: TransactionDraft, scope?: RecurringScope) => void;
   onDelete: (scope?: DeletionScope) => void;
 };
@@ -27,6 +28,7 @@ export function TransactionDialogs({
   defaultDate,
   defaultAccount,
   initialRecurring,
+  stacked,
   onSave,
   onDelete,
 }: TransactionDialogsProps) {
@@ -38,6 +40,7 @@ export function TransactionDialogs({
         defaultDate={defaultDate}
         defaultAccount={defaultAccount}
         initialRecurring={initialRecurring}
+        stacked={stacked}
         onOpenChange={open => {
           setDialogOpen(open);
           if (!open) setEditingTarget(null);

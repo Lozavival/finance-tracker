@@ -53,6 +53,7 @@ export type TransactionFormDialogProps = {
   defaultDate: Date;
   defaultAccount?: string;
   initialRecurring?: boolean;
+  stacked?: boolean;
   onOpenChange: (open: boolean) => void;
   onSave: (draft: TransactionDraft, scope?: RecurringScope) => void;
 };
@@ -72,6 +73,7 @@ export function TransactionFormDialog({
   defaultDate,
   defaultAccount,
   initialRecurring,
+  stacked = false,
   onOpenChange,
   onSave,
 }: TransactionFormDialogProps) {
@@ -384,6 +386,7 @@ export function TransactionFormDialog({
   }
 
   const isUncheckingRecurrence = editing?.kind === 'recurring' && !isRecurring;
+  const isEditingRule = editing?.kind === 'recurring' && Boolean(editing.isRuleEdit);
   const isEditingInstallments = editing?.kind === 'installments';
 
   const minTransactionDate = useMemo(() => {
@@ -582,7 +585,7 @@ export function TransactionFormDialog({
 
     if (editing?.kind === 'recurring' && draft.kind === 'recurring') {
       setPendingDraft(draft);
-      setEditScope('only-this');
+      setEditScope(editing.isRuleEdit ? 'this-and-future' : 'only-this');
       setShowScopeConfirm(true);
       return;
     }
@@ -642,23 +645,32 @@ export function TransactionFormDialog({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="gap-0 overflow-hidden border-border bg-popover p-0 text-foreground shadow-2xl sm:max-w-2xl max-h-[calc(100dvh-2rem)] flex flex-col">
+        <DialogContent
+          overlayClassName={stacked ? 'bg-transparent animate-none' : undefined}
+          className="gap-0 overflow-hidden border-border bg-popover p-0 text-foreground shadow-2xl sm:max-w-2xl max-h-[calc(100dvh-2rem)] flex flex-col"
+        >
           <form onSubmit={handleSubmit} noValidate className="flex flex-col flex-1 min-h-0 overflow-hidden">
             <DialogHeader className="border-b border-border p-6 pr-14 shrink-0">
               <DialogTitle>
-                {editing ? t('transactions.editTransaction') : t('transactions.addTransaction')}
+                {isEditingRule
+                  ? t('transactions.editRecurringRule')
+                  : editing
+                    ? t('transactions.editTransaction')
+                    : t('transactions.addTransaction')}
               </DialogTitle>
               <DialogDescription className="text-muted-foreground">
                 {isTransfer
                   ? t('transactions.moveMoneyDesc')
-                  : editing
-                    ? t('transactions.updateTxDesc')
-                    : t('transactions.recordTxDesc')}
+                  : isEditingRule
+                    ? t('transactions.editRecurringRuleDesc')
+                    : editing
+                      ? t('transactions.updateTxDesc')
+                      : t('transactions.recordTxDesc')}
               </DialogDescription>
             </DialogHeader>
 
             <div className="space-y-6 p-6 overflow-y-auto flex-1 min-h-0 custom-scrollbar">
-              <DirectionToggle value={mode} onChange={handleModeChange} />
+              <DirectionToggle value={mode} onChange={handleModeChange} disableTransfer={isEditingRule} />
 
               <div className="grid gap-5 sm:grid-cols-2">
                 {!isTransfer && (
@@ -830,6 +842,7 @@ export function TransactionFormDialog({
                           setErrors(prev => (prev.recurringCount ? { ...prev, recurringCount: undefined } : prev));
                         }}
                         error={errors.recurringCount}
+                        disabled={isEditingRule}
                       />
                     )}
                   </>
@@ -987,6 +1000,7 @@ export function TransactionFormDialog({
               {isEditingInstallments && !canUseInstallments && (
                 <InlineAlert variant="warning">{t('transactions.installmentsHint')}</InlineAlert>
               )}
+              {isEditingRule && <InlineAlert variant="warning">{t('transactions.editRuleSeriesWarning')}</InlineAlert>}
               {isUncheckingRecurrence && (
                 <InlineAlert variant="warning">{t('transactions.disableRecurrenceWarning')}</InlineAlert>
               )}
@@ -1067,25 +1081,27 @@ export function TransactionFormDialog({
             onValueChange={val => setEditScope(val as RecurringScope)}
             className="space-y-2 py-2"
           >
-            <label
-              htmlFor="edit-recurring-scope-only-this"
-              className={cn(
-                'flex items-center gap-3 p-3 rounded-xl border text-sm cursor-pointer transition-all',
-                editScope === 'only-this'
-                  ? 'bg-theme-cyan/10 border-theme-cyan/50 text-foreground'
-                  : 'border-border/60 bg-foreground/5 text-muted-foreground hover:bg-foreground/10',
-              )}
-            >
-              <RadioGroupItem
-                id="edit-recurring-scope-only-this"
-                value="only-this"
-                className="text-theme-cyan border-border/80"
-              />
-              <div>
-                <div className="font-medium text-foreground">{t('transactions.scopeOnlyThis')}</div>
-                <div className="text-xs text-muted-foreground">{t('transactions.editScopeOnlyThisDesc')}</div>
-              </div>
-            </label>
+            {!isEditingRule && (
+              <label
+                htmlFor="edit-recurring-scope-only-this"
+                className={cn(
+                  'flex items-center gap-3 p-3 rounded-xl border text-sm cursor-pointer transition-all',
+                  editScope === 'only-this'
+                    ? 'bg-theme-cyan/10 border-theme-cyan/50 text-foreground'
+                    : 'border-border/60 bg-foreground/5 text-muted-foreground hover:bg-foreground/10',
+                )}
+              >
+                <RadioGroupItem
+                  id="edit-recurring-scope-only-this"
+                  value="only-this"
+                  className="text-theme-cyan border-border/80"
+                />
+                <div>
+                  <div className="font-medium text-foreground">{t('transactions.scopeOnlyThis')}</div>
+                  <div className="text-xs text-muted-foreground">{t('transactions.editScopeOnlyThisDesc')}</div>
+                </div>
+              </label>
+            )}
 
             <label
               htmlFor="edit-recurring-scope-this-and-future"
@@ -1103,7 +1119,11 @@ export function TransactionFormDialog({
               />
               <div>
                 <div className="font-medium text-foreground">{t('transactions.scopeThisAndFuture')}</div>
-                <div className="text-xs text-muted-foreground">{t('transactions.editScopeThisAndFutureDesc')}</div>
+                <div className="text-xs text-muted-foreground">
+                  {isEditingRule
+                    ? t('transactions.editRuleScopeThisAndFutureDesc')
+                    : t('transactions.editScopeThisAndFutureDesc')}
+                </div>
               </div>
             </label>
 

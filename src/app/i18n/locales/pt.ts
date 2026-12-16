@@ -340,6 +340,12 @@ export const pt: Translations = {
       'Mantém as ocorrências anteriores inalteradas e aplica os campos alterados a partir desta data (preservando outras edições avulsas).',
     editScopeAllDesc:
       'Aplica os campos alterados em todas as ocorrências desta série, preservando outras edições avulsas.',
+    editRecurringRule: 'Editar regra recorrente',
+    editRecurringRuleDesc: 'Atualize o modelo da regra recorrente e escolha como aplicar as alterações.',
+    editRuleScopeThisAndFutureDesc:
+      'Preserva as ocorrências passadas e aplica os campos alterados a partir da próxima ocorrência agendada (preservando outras edições avulsas).',
+    editRuleSeriesWarning:
+      'Ao salvar, você pode aplicar as alterações daqui para frente (preservando o histórico passado) ou em todas as ocorrências da série.',
     deleteRuleConfirmTitle: 'Excluir regra recorrente?',
     deleteRuleConfirmDesc:
       'Tem certeza de que deseja excluir a regra "{description}"? Todos os lançamentos gerados por ela serão removidos.',
