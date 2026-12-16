@@ -28,8 +28,12 @@ describe('RecurringRulesDialog Component', () => {
 
     await waitFor(() => {
       expect(screen.getByText('Salary Deposit')).toBeInTheDocument();
-      expect(screen.getByText('Rent')).toBeInTheDocument();
     });
+
+    // Canceled rule is hidden by default inside the collapsible bottom section
+    expect(screen.queryByText('Rent')).not.toBeInTheDocument();
+    const toggleBtn = screen.getByRole('button', { name: /show canceled \(1\)/i });
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
 
     const editButtons = screen.getAllByRole('button', { name: /^edit$/i });
     expect(editButtons).toHaveLength(1);
@@ -38,5 +42,31 @@ describe('RecurringRulesDialog Component', () => {
     expect(onOpenChange).not.toHaveBeenCalled();
     expect(onEditRule).toHaveBeenCalledTimes(1);
     expect(onEditRule).toHaveBeenCalledWith(expect.objectContaining({ id: 'rule-salary', status: 'active' }));
+
+    // Expanding the canceled section reveals the canceled rule (without Edit)
+    fireEvent.click(toggleBtn);
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('Rent')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^edit$/i })).toHaveLength(1);
+  });
+
+  it('shows compact empty-active message above collapsed canceled section when no active rules exist', async () => {
+    const initialSettings = createTestSettings();
+    const repository = new InMemoryFinanceRepository('development');
+    await repository.cancelRecurringRule('rule-salary', parseLocalDate('2026-03-15'));
+    await repository.cancelRecurringRule('rule-rent', parseLocalDate('2026-03-15'));
+
+    renderWithProviders(
+      <RecurringRulesDialog open={true} onOpenChange={vi.fn()} onAddNew={vi.fn()} onEditRule={vi.fn()} />,
+      { initialSettings, repository },
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/no recurring rules active/i)).toBeInTheDocument();
+    });
+
+    expect(screen.getByRole('button', { name: /show canceled \(2\)/i })).toBeInTheDocument();
+    expect(screen.queryByText('Salary Deposit')).not.toBeInTheDocument();
+    expect(screen.queryByText('Rent')).not.toBeInTheDocument();
   });
 });

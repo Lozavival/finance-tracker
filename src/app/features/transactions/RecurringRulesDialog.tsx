@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Repeat, Plus, Pencil, Ban, Trash2, Calendar, AlertCircle } from 'lucide-react';
+import { Repeat, Plus, Pencil, Ban, Trash2, Calendar, AlertCircle, ChevronDown } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/primitives/dialog';
 import {
   AlertDialog,
@@ -40,6 +40,124 @@ export function RecurringRulesDialog({
   const { t, formatCents, formatDate } = useI18n();
   const [ruleToCancel, setRuleToCancel] = useState<RecurringRule | null>(null);
   const [ruleToDelete, setRuleToDelete] = useState<RecurringRule | null>(null);
+  const [showCanceled, setShowCanceled] = useState(false);
+
+  const activeRules = recurringRules.filter(rule => rule.status === 'active');
+  const canceledRules = recurringRules.filter(rule => rule.status !== 'active');
+
+  const renderRuleCard = (rule: RecurringRule) => {
+    const account = findAccount(rule.accountId);
+    const typeConfig = findType(rule.typeId);
+    const isIncome = rule.direction === 'income';
+    const isActive = rule.status === 'active';
+    const ruleCurrency = rule.currency;
+
+    return (
+      <div
+        key={rule.id}
+        className={`p-3.5 sm:p-4 rounded-xl border border-border bg-foreground/5 hover:border-theme-cyan/30 transition-all space-y-2.5${
+          !isActive ? ' opacity-80' : ''
+        }`}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="space-y-1.5 min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="font-semibold text-sm text-foreground truncate">{rule.description}</span>
+              <span
+                className={`text-[10px] font-medium px-2 py-0.5 rounded-full border ${
+                  isActive
+                    ? 'bg-theme-green/10 text-theme-green border-theme-green/30'
+                    : 'bg-muted text-muted-foreground border-border'
+                }`}
+              >
+                {isActive ? t('transactions.statusActive') : t('transactions.statusCanceled')}
+              </span>
+              <span
+                className={`text-[10px] font-medium px-2 py-0.5 rounded-full border ${
+                  rule.limit.kind === 'count'
+                    ? 'bg-theme-orange/10 text-theme-orange border-theme-orange/25'
+                    : 'bg-theme-cyan/10 text-theme-cyan border-theme-cyan/25'
+                }`}
+              >
+                {rule.limit.kind === 'count'
+                  ? t('transactions.ruleCountLimit', { count: String(rule.limit.count) })
+                  : t('transactions.ongoing')}
+              </span>
+            </div>
+            <div className="flex items-center gap-2 flex-wrap text-xs text-muted-foreground">
+              {typeConfig && <CategoryChip typeConfig={typeConfig} size="sm" />}
+              {account && (
+                <span className="inline-flex items-center gap-1.5">
+                  • <span>{account.name}</span>
+                  <span className="text-[10px] font-mono px-1 py-0.5 rounded bg-foreground/10 text-muted-foreground uppercase">
+                    {ruleCurrency}
+                  </span>
+                </span>
+              )}
+              <span className="inline-flex items-center gap-1">
+                <Calendar className="w-3 h-3" />
+                <span>{t('transactions.startsOn', { date: formatDate(rule.startDate) })}</span>
+              </span>
+            </div>
+          </div>
+
+          <div className="text-right shrink-0">
+            <div
+              className={`text-base font-bold tracking-tight tabular-nums ${
+                isIncome ? 'text-theme-green' : 'text-foreground'
+              }`}
+            >
+              {isIncome ? '+' : '−'}
+              {formatCents(rule.value, ruleCurrency)}
+            </div>
+            <div className="text-[11px] text-muted-foreground">{t('transactions.valuePerMonth')}</div>
+          </div>
+        </div>
+
+        <div className="pt-2 border-t border-border/40 flex flex-wrap items-center justify-between gap-2">
+          <div className="text-[11px] text-muted-foreground truncate">
+            {isActive ? t('transactions.ruleActiveDesc') : t('transactions.ruleCanceledDesc')}
+          </div>
+          <div className="flex items-center gap-1 shrink-0">
+            {isActive && (
+              <>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => onEditRule(rule)}
+                  className="h-7 px-2 text-xs text-muted-foreground hover:text-theme-cyan hover:bg-theme-cyan/10 gap-1"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                  <span>{t('common.edit')}</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setRuleToCancel(rule)}
+                  className="h-7 px-2 text-xs text-muted-foreground hover:text-theme-orange hover:bg-theme-orange/10 gap-1"
+                >
+                  <Ban className="w-3.5 h-3.5" />
+                  <span>{t('transactions.stopRecurrence')}</span>
+                </Button>
+              </>
+            )}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setRuleToDelete(rule)}
+              className="h-7 px-2 text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10 gap-1"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>{t('common.delete')}</span>
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  };
 
   return (
     <>
@@ -84,117 +202,55 @@ export function RecurringRulesDialog({
                 </div>
               </div>
             ) : (
-              recurringRules.map(rule => {
-                const account = findAccount(rule.accountId);
-                const typeConfig = findType(rule.typeId);
-                const isIncome = rule.direction === 'income';
-                const isActive = rule.status === 'active';
-                const ruleCurrency = rule.currency;
-
-                return (
-                  <div
-                    key={rule.id}
-                    className="p-3.5 sm:p-4 rounded-xl border border-border bg-foreground/5 hover:border-theme-cyan/30 transition-all space-y-2.5"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="space-y-1.5 min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-semibold text-sm text-foreground truncate">{rule.description}</span>
-                          <span
-                            className={`text-[10px] font-medium px-2 py-0.5 rounded-full border ${
-                              isActive
-                                ? 'bg-theme-green/10 text-theme-green border-theme-green/30'
-                                : 'bg-muted text-muted-foreground border-border'
-                            }`}
-                          >
-                            {isActive ? t('transactions.statusActive') : t('transactions.statusCanceled')}
-                          </span>
-                          <span
-                            className={`text-[10px] font-medium px-2 py-0.5 rounded-full border ${
-                              rule.limit.kind === 'count'
-                                ? 'bg-theme-orange/10 text-theme-orange border-theme-orange/25'
-                                : 'bg-theme-cyan/10 text-theme-cyan border-theme-cyan/25'
-                            }`}
-                          >
-                            {rule.limit.kind === 'count'
-                              ? t('transactions.ruleCountLimit', { count: String(rule.limit.count) })
-                              : t('transactions.ongoing')}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2 flex-wrap text-xs text-muted-foreground">
-                          {typeConfig && <CategoryChip typeConfig={typeConfig} size="sm" />}
-                          {account && (
-                            <span className="inline-flex items-center gap-1.5">
-                              • <span>{account.name}</span>
-                              <span className="text-[10px] font-mono px-1 py-0.5 rounded bg-foreground/10 text-muted-foreground uppercase">
-                                {ruleCurrency}
-                              </span>
-                            </span>
-                          )}
-                          <span className="inline-flex items-center gap-1">
-                            <Calendar className="w-3 h-3" />
-                            <span>{t('transactions.startsOn', { date: formatDate(rule.startDate) })}</span>
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="text-right shrink-0">
-                        <div
-                          className={`text-base font-bold tracking-tight tabular-nums ${
-                            isIncome ? 'text-theme-green' : 'text-foreground'
-                          }`}
-                        >
-                          {isIncome ? '+' : '−'}
-                          {formatCents(rule.value, ruleCurrency)}
-                        </div>
-                        <div className="text-[11px] text-muted-foreground">{t('transactions.valuePerMonth')}</div>
-                      </div>
-                    </div>
-
-                    <div className="pt-2 border-t border-border/40 flex flex-wrap items-center justify-between gap-2">
-                      <div className="text-[11px] text-muted-foreground truncate">
-                        {isActive ? t('transactions.ruleActiveDesc') : t('transactions.ruleCanceledDesc')}
-                      </div>
-                      <div className="flex items-center gap-1 shrink-0">
-                        {isActive && (
-                          <>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => onEditRule(rule)}
-                              className="h-7 px-2 text-xs text-muted-foreground hover:text-theme-cyan hover:bg-theme-cyan/10 gap-1"
-                            >
-                              <Pencil className="w-3.5 h-3.5" />
-                              <span>{t('common.edit')}</span>
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => setRuleToCancel(rule)}
-                              className="h-7 px-2 text-xs text-muted-foreground hover:text-theme-orange hover:bg-theme-orange/10 gap-1"
-                            >
-                              <Ban className="w-3.5 h-3.5" />
-                              <span>{t('transactions.stopRecurrence')}</span>
-                            </Button>
-                          </>
-                        )}
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setRuleToDelete(rule)}
-                          className="h-7 px-2 text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10 gap-1"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                          <span>{t('common.delete')}</span>
-                        </Button>
-                      </div>
-                    </div>
+              <>
+                {activeRules.length === 0 ? (
+                  <div className="py-6 px-4 text-center rounded-xl border border-dashed border-border bg-foreground/[0.02] space-y-1">
+                    <h4 className="text-sm font-medium text-foreground">{t('transactions.noRecurringRules')}</h4>
+                    <p className="text-xs text-muted-foreground max-w-xs mx-auto">
+                      {t('transactions.noRecurringRulesDesc')}
+                    </p>
                   </div>
-                );
-              })
+                ) : (
+                  activeRules.map(renderRuleCard)
+                )}
+
+                {canceledRules.length > 0 && (
+                  <div className="border border-border/60 rounded-xl bg-foreground/[0.02] p-3.5 sm:p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="p-1.5 rounded-lg bg-muted text-muted-foreground shrink-0">
+                          <Ban className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-sm font-medium text-foreground truncate">
+                            {t('transactions.canceledSectionTitle', { count: canceledRules.length })}
+                          </div>
+                          <div className="text-xs text-muted-foreground truncate">
+                            {t('transactions.canceledSectionDesc')}
+                          </div>
+                        </div>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        aria-expanded={showCanceled}
+                        onClick={() => setShowCanceled(prev => !prev)}
+                        className="h-8 gap-1.5 border-border bg-foreground/5 text-foreground hover:bg-foreground/10 text-xs shrink-0"
+                      >
+                        {showCanceled
+                          ? t('transactions.hideCanceled')
+                          : t('transactions.showCanceled', { count: canceledRules.length })}
+                        <ChevronDown
+                          className={`w-3.5 h-3.5 transition-transform ${showCanceled ? 'rotate-180' : ''}`}
+                        />
+                      </Button>
+                    </div>
+
+                    {showCanceled && <div className="space-y-3 pt-1">{canceledRules.map(renderRuleCard)}</div>}
+                  </div>
+                )}
+              </>
             )}
           </div>
         </DialogContent>

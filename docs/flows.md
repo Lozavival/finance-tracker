@@ -129,8 +129,8 @@ This document describes the operational user journeys of the Finance Tracker app
 
 **Implementation:** `RecurringRulesDialog.open` → `useTransactionActions.openEditRecurringRule` | `FinanceContext.saveRecurringSeriesEdit` | `FinanceContext.cancelRecurringRule` | `FinanceContext.deleteRecurringRule` → `SqliteRepository.saveTransactionDraft` | `SqliteRepository.cancelRecurringRule`
 
-1. User opens the Recurring Rules dialog from `/transactions`.
-2. User finds the target rule and clicks "Edit" (available on active rules only), "Stop Recurrence" (available on active rules only), or "Delete".
+1. User opens the Recurring Rules dialog from `/transactions`; active rules are listed at the top, while any canceled rules are grouped in a collapsed-by-default section at the bottom ("Show canceled").
+2. User finds the target rule (expanding the canceled section if needed to delete a canceled rule) and clicks "Edit" (available on active rules only), "Stop Recurrence" (available on active rules only), or "Delete".
 3. If "Edit" is chosen:
    - The Recurring Rules dialog closes and the transaction form opens pre-filled with the rule's template, with the monthly recurrence toggle locked on, transfer mode disabled, and a warning banner explaining that changes can be applied from now on or across the entire series.
    - If user clicks "Cancel" (or closes the form without saving), the Recurring Rules dialog reopens.
