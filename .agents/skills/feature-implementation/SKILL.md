@@ -92,7 +92,7 @@ When Phase 2.4 runs:
 Run `./references/pr-workflow.md` **only** when the user explicitly asked to commit, push, or open/update a PR (or explicitly invoked `/feature-implementation` to ship end-to-end). Otherwise, stop after Phase 2.4 with the verified local working tree and hand off.
 
 When shipping:
-- Stage scoped files/hunks cleanly.
+- Stage scoped files/hunks cleanly by concern: keep independent fixes or cross-cutting improvements in separate atomic commits (never fold them into a feature commit via `--amend`), and ensure each commit includes only the tests for that commit's behavior.
 - Commit new topics inline with `commit-message-generator`, or follow-ups to branch commits with `git commit --fixup=<introducing-sha>` (kept unsquashed during review).
 - If Phase 2.4 already ran and returned `Approve` on the exact tree being committed with zero subsequent edits, skip redundant re-review in `./references/pr-workflow.md` Step 5; otherwise run the subagent `PR Code Reviewer` loop before pushing.
 - Upon `Approve`, run `autosquash` (if `fixup!` commits exist) and verify exact `HEAD^{tree}` identity.

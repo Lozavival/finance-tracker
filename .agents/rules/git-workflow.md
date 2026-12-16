@@ -46,7 +46,11 @@ coordinate in the conversation. Do not start fixup autosquash while a rebase is
 still in progress.
 
 Keep a **separate** commit when the change is an independent improvement or
-fixes code that already lives on `develop`.
+fixes code that already lives on `develop`. Even on the same feature branch (and
+even when amending an unpushed commit), keep independent fixes or cross-cutting
+UI/infra improvements in separate atomic commits rather than folding them into
+a feature commit. Always pair each test with the commit that introduces or
+fixes the behavior it asserts.
 
 During a PR code review loop or post-PR follow-up, keep `fixup!` commits
 unsquashed while the reviewer audits the incremental delta; fold them via

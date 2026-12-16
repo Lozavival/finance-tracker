@@ -54,7 +54,7 @@ End-to-end shipping procedure for a single agent owning its feature branch and P
 
 ## Step 4 — Stage & Commit (Deferred Autosquash)
 
-1. Stage only the scoped files (`git add <paths>`). When a single file contains hunks for different topics, write a per-hunk patch in `<scratch>/` and stage it with `git apply --cached <scratch>/<topic>.patch`.
+1. Stage only the scoped files (`git add <paths>`) for a single concern—even when amending an unpushed commit, split independent improvements or global fixes (and their matching tests) into separate atomic commits. When a single file contains hunks for different topics, write a per-hunk patch in `<scratch>/` and stage it with `git apply --cached <scratch>/<topic>.patch`.
 2. Decide between **fixup** vs **new commit** (per `.agents/rules/git-workflow.md`):
    - **Follow-up edit to code this branch introduced:**
      - Run `git commit --fixup=<introducing-sha>` (Husky hooks run; never use `--no-verify`).
