@@ -15,6 +15,7 @@ Compose a commit message that passes the `commitlint.config.ts` validation.
 
 Before composing the message:
 
+- Check `git branch --show-current` (or `git status -sb`) — never commit directly on `main` or `develop` (create a feature branch first).
 - Identify the **change type**: `feat`, `fix`, `chore`, `refactor`, `build`, `docs`, `test`, `perf`, `ci`, `revert`.
 - Understand **what changed and why** by reading the diff or asking the user.
 

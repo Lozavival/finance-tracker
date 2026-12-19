@@ -235,6 +235,7 @@ def check_git_tokens(tokens: list[str], cwd: str) -> str | None:
         return None
     idx += 1
 
+    git_cwd = cwd
     subcmd = None
     while idx < len(tokens):
         t = tokens[idx]
@@ -244,7 +245,10 @@ def check_git_tokens(tokens: list[str], cwd: str) -> str | None:
         if t.startswith("-"):
             if t == "--no-verify":
                 deny("Blocked by git-safety-guard: --no-verify is forbidden.")
-            if t in GLOBAL_VALUE_FLAGS:
+            if t == "-C" and idx + 1 < len(tokens):
+                git_cwd = os.path.join(git_cwd, tokens[idx + 1]) if not os.path.isabs(tokens[idx + 1]) else tokens[idx + 1]
+                idx += 2
+            elif t in GLOBAL_VALUE_FLAGS:
                 idx += 2
             else:
                 idx += 1
@@ -304,6 +308,23 @@ def check_git_tokens(tokens: list[str], cwd: str) -> str | None:
 
         positionals.append(t)
         idx += 1
+
+    if subcmd == "commit" and "--dry-run" not in flags:
+        try:
+            res = subprocess.run(
+                ["git", "branch", "--show-current"],
+                cwd=git_cwd,
+                capture_output=True,
+                text=True,
+                timeout=2,
+            )
+            current_branch = res.stdout.strip()
+            if current_branch in ("main", "develop"):
+                deny(
+                    f'Blocked by git-safety-guard: committing directly on protected branch "{current_branch}" is forbidden; create a feature branch first.'
+                )
+        except Exception:
+            pass
 
     if subcmd == "push":
         refspecs = positionals[1:]

@@ -89,11 +89,14 @@ Two values stay separate for the pull request head `$branch`:
 - **Clean staging:** Never stage unrelated untracked or working-tree files alongside
   topic commits; use hunk staging (`git apply --cached`) when one file spans multiple
   commits.
+- **Protected branches:** Never commit directly to `main` or `develop`. Always verify
+  `git branch --show-current` (or `git status -sb`) before staging or committing, and
+  create a descriptive feature branch (`feat/`, `fix/`, `chore/`, `docs/`) first.
 - **Release PRs:** Feature/fix PRs target `develop`. Release PRs (`develop` → `main`)
   are never rebased or force-pushed.
 
 ## What it never does
 
-- Merge, approve without authorization, rebase or force-push to `main`, `develop`, or
-  another person’s pull request branch, rewrite history outside its own PR branch,
-  skip hooks (`--no-verify`), or request re-review.
+- Merge, approve without authorization, commit directly to `main` or `develop`, rebase
+  or force-push to `main`, `develop`, or another person’s pull request branch, rewrite
+  history outside its own PR branch, skip hooks (`--no-verify`), or request re-review.
