@@ -104,12 +104,48 @@ jobs:
           find dist-artifacts -type f \( -name "*.AppImage" -o -name "*.deb" -o -name "*.exe" -o -name "*.blockmap" -o -name "*.yml" -o -name "*.yaml" \) -exec cp {} release-files/ \;
           ls -lh release-files
 
+      - name: Extract release notes from CHANGELOG.md
+        id: release_notes
+        env:
+          VERSION: ${{ needs.tag-release.outputs.version }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const version = process.env.VERSION;
+            const changelogPath = "CHANGELOG.md";
+            if (!fs.existsSync(changelogPath)) {
+              console.log("::notice::CHANGELOG.md not found; falling back to auto-generated release notes.");
+              fs.appendFileSync(process.env.GITHUB_OUTPUT, "has_notes=false\n");
+              process.exit(0);
+            }
+            const content = fs.readFileSync(changelogPath, "utf8");
+            const escaped = version.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const headingRe = new RegExp(`^## \\[${escaped}\\](?:\\s+-\\s+.*)?\\r?$`, "m");
+            const match = headingRe.exec(content);
+            if (!match) {
+              console.log(`::notice::No CHANGELOG.md section found for version ${version}; falling back to auto-generated release notes.`);
+              fs.appendFileSync(process.env.GITHUB_OUTPUT, "has_notes=false\n");
+              process.exit(0);
+            }
+            const afterHeading = content.slice(match.index + match[0].length);
+            const nextBoundary = afterHeading.search(/^##\s+|^\[[^\]]+\]:\s+/m);
+            const section = (nextBoundary === -1 ? afterHeading : afterHeading.slice(0, nextBoundary)).trim();
+            if (!section) {
+              console.log(`::notice::CHANGELOG.md section for version ${version} is empty; falling back to auto-generated release notes.`);
+              fs.appendFileSync(process.env.GITHUB_OUTPUT, "has_notes=false\n");
+              process.exit(0);
+            }
+            fs.writeFileSync("release-notes.md", section + "\n");
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, "has_notes=true\n");
+          '
+
       - name: Create or update GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.tag-release.outputs.tag_name }}
           files: release-files/*
           prerelease: ${{ needs.tag-release.outputs.is_prerelease == 'true' }}
+          body_path: ${{ steps.release_notes.outputs.has_notes == 'true' && 'release-notes.md' || '' }}
           generate_release_notes: true
           name: Release ${{ needs.tag-release.outputs.tag_name }}
         env:
