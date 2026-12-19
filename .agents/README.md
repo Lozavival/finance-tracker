@@ -92,10 +92,10 @@ flowchart TD
 
 | Hook Event | Script | Behavior |
 |---|---|---|
-| `SessionStart` | [`session-context.sh`](hooks/session-context.sh) | Injects a 1-line `systemMessage` with current branch, staged/modified/untracked counts, and `origin/develop` ahead count |
-| `PreToolUse` (`run_command`) | [`git-safety.sh`](hooks/git-safety.sh) | **`deny`**: `--no-verify`, `commit -n`, bare `--force`/`-f`/`--force-with-lease`, `+` refspecs, commits/pushes on `main`/`develop`, prod DB destruction/redirection. **`force_ask`**: `git reset --hard`, `git clean -f`, `git add -A` / `.` with untracked files |
-| `PreToolUse` (`write_file\|edit_file`) | [`code-invariant-guard.sh`](hooks/code-invariant-guard.sh) | **`deny`**: hardcoded Tailwind palette classes, `--color-*-dot`/`raw` collisions, direct `sonner` imports (outside allowed files), direct `transactions_fts` writes outside `src/db/client.ts` |
-| `PostToolUse` (`write_file\|edit_file`) + `Stop` | [`parity-check.sh`](hooks/parity-check.sh) | Tracks agent-edited files per conversation and **`continue`**s (once per turn) if `src/db/schema.ts` was modified without `src/db/client.ts` (ignoring read-only turns, user edits, and `tsc`-enforced pairs) |
+| `SessionStart` | [`session-context.py`](hooks/session-context.py) | Injects a 1-line `systemMessage` with current branch, staged/modified/untracked counts, and `origin/develop` ahead count |
+| `PreToolUse` (`run_command`) | [`git-safety.py`](hooks/git-safety.py) | **`deny`**: `--no-verify`, `commit -n`, bare `--force`/`-f`/`--force-with-lease`, `+` refspecs, commits/pushes on `main`/`develop`, prod DB destruction/redirection. **`force_ask`**: `git reset --hard`, `git clean -f`, `git add -A` / `.` with untracked files |
+| `PreToolUse` (`write_file\|edit_file`) | [`code-invariant-guard.py`](hooks/code-invariant-guard.py) | **`deny`**: hardcoded Tailwind palette classes, `--color-*-dot`/`raw` collisions, direct `sonner` imports (outside allowed files), direct `transactions_fts` writes outside `src/db/client.ts` |
+| `PostToolUse` (`write_file\|edit_file`) + `Stop` | [`parity-check.py`](hooks/parity-check.py) | Tracks agent-edited files per conversation and **`continue`**s (once per turn) if `src/db/schema.ts` was modified without `src/db/client.ts` (ignoring read-only turns, user edits, and `tsc`-enforced pairs) |
 
 ---
 

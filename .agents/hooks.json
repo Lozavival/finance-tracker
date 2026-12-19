@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "./hooks/git-safety.sh",
+            "command": "python3 ./hooks/git-safety.py",
             "timeout": 5
           }
         ]
@@ -20,7 +20,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "./hooks/code-invariant-guard.sh",
+            "command": "python3 ./hooks/code-invariant-guard.py",
             "timeout": 5
           }
         ]
@@ -34,7 +34,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "./hooks/parity-check.sh",
+            "command": "python3 ./hooks/parity-check.py",
             "timeout": 5
           }
         ]
@@ -43,7 +43,7 @@
     "Stop": [
       {
         "type": "command",
-        "command": "./hooks/parity-check.sh",
+        "command": "python3 ./hooks/parity-check.py",
         "timeout": 5
       }
     ]
@@ -52,7 +52,7 @@
     "SessionStart": [
       {
         "type": "command",
-        "command": "./hooks/session-context.sh",
+        "command": "python3 ./hooks/session-context.py",
         "timeout": 5
       }
     ]
