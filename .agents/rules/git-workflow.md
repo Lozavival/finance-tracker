@@ -52,6 +52,15 @@ UI/infra improvements in separate atomic commits rather than folding them into
 a feature commit. Always pair each test with the commit that introduces or
 fixes the behavior it asserts.
 
+**One commit per orthogonal capability:** Do not bundle two orthogonal
+capabilities into one commit merely because they were planned, implemented, or
+reviewed together in the same session or `implementation_plan.md`. Apply the
+orthogonality test before committing: if capability B is neither required by nor
+a consequence of capability A (e.g., it can be explained, reviewed, tested, or
+reverted independently—such as adding an optional `until` end condition alongside
+multi-frequency cadences), ship them as separate atomic commits, each paired with
+its own schema/migration, UI, i18n, tests, and docs.
+
 During a PR code review loop or post-PR follow-up, keep `fixup!` commits
 unsquashed while the reviewer audits the incremental delta; fold them via
 `GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash <merge-base>` immediately upon
@@ -92,6 +101,9 @@ Two values stay separate for the pull request head `$branch`:
 - **Protected branches:** Never commit directly to `main` or `develop`. Always verify
   `git branch --show-current` (or `git status -sb`) before staging or committing, and
   create a descriptive feature branch (`feat/`, `fix/`, `chore/`, `docs/`) first.
+- **Post-rewrite working-tree check:** After any commit split, `reset`, or
+  `checkout`, run `git status --short` and verify no stale editor buffers or
+  unintended diffs remain in the workspace.
 - **Release PRs:** Feature/fix PRs target `develop`. Release PRs (`develop` → `main`)
   are never rebased or force-pushed.
 

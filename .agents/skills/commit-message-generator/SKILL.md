@@ -18,6 +18,10 @@ Before composing the message:
 - Check `git branch --show-current` (or `git status -sb`) — never commit directly on `main` or `develop` (create a feature branch first).
 - Identify the **change type**: `feat`, `fix`, `chore`, `refactor`, `build`, `docs`, `test`, `perf`, `ci`, `revert`.
 - Understand **what changed and why** by reading the diff or asking the user.
+- **Atomicity check:** If the staged diff mixes two or more orthogonal
+  capabilities (neither causes nor requires the other), stop before composing a
+  single message and split them into separate atomic commits—even if they came
+  from the same plan or session.
 
 ### Step 2 — Compose the header
 
