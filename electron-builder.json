@@ -30,6 +30,12 @@
     "maintainer": "Lozavival",
     "category": "Office"
   },
+  "appImage": {
+    "artifactName": "Finance-Tracker-${version}-Linux-${arch}.${ext}"
+  },
+  "deb": {
+    "artifactName": "Finance-Tracker-${version}-Linux-${arch}.${ext}"
+  },
   "win": {
     "target": [
       {
@@ -43,11 +49,15 @@
     ]
   },
   "nsis": {
+    "artifactName": "Finance-Tracker-${version}-Windows-${arch}-Setup.${ext}",
     "oneClick": false,
     "allowToChangeInstallationDirectory": true,
     "createDesktopShortcut": true,
     "createStartMenuShortcut": true,
     "shortcutName": "Finance Tracker"
+  },
+  "portable": {
+    "artifactName": "Finance-Tracker-${version}-Windows-${arch}-Portable.${ext}"
   }
 }
 

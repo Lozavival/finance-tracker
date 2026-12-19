@@ -77,9 +77,6 @@ jobs:
             release/*.AppImage
             release/*.deb
             release/*.exe
-            release/*.blockmap
-            release/*.yml
-            release/*.yaml
           if-no-files-found: warn
           retention-days: 7
 
@@ -101,7 +98,7 @@ jobs:
         id: prepare_files
         run: |
           mkdir -p release-files
-          find dist-artifacts -type f \( -name "*.AppImage" -o -name "*.deb" -o -name "*.exe" -o -name "*.blockmap" -o -name "*.yml" -o -name "*.yaml" \) -exec cp {} release-files/ \;
+          find dist-artifacts -type f \( -name "*.AppImage" -o -name "*.deb" -o -name "*.exe" \) -exec cp {} release-files/ \;
           ls -lh release-files
 
       - name: Extract release notes from CHANGELOG.md
