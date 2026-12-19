@@ -69,7 +69,7 @@ Run the verification suite appropriate to the touched files before review or com
 - If UI styles/components changed, run the color audit check from `.agents/rules/ui-design-system.md`.
 
 ### 2.4 Scope-Gated Subagent Code Review Loop (Max 3 Rounds)
-After Phase 2.3 verification passes, evaluate whether to run the local `PR Code Reviewer` subagent (`self`, `Model: "inherit"`, following `.agents/skills/pr-code-review/SKILL.md`) immediately or defer it to PR time:
+After Phase 2.3 verification passes, evaluate whether to run the local `PR Code Reviewer` subagent (`self`, `Model: "pro"`, following `.agents/skills/pr-code-review/SKILL.md`) immediately or defer it to PR time:
 
 - **Run Phase 2.4 immediately if ANY of the following hold**:
   1. **Planned work**: The task went through Phase 1 (Implementation Plan approval gate).

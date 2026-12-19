@@ -42,7 +42,7 @@ flowchart TD
         Code["Implement Code + Tests + Living Docs (AGENTS.md Definition of Done)"]
         Verify["Verification Gate (npm run lint, build, targeted tests)"]
         ReviewThreshold{"Meets local review threshold?"}
-        Review["Subagent Code Review Loop (inherit model, max 3 rounds)"]
+        Review["Subagent Code Review Loop (pro model, max 3 rounds)"]
         ReviewGate{"Verdict == Approve?"}
         Fix["Fix Blocker/Major/Minor + re-verify"]
         StopCap["Stop and report remaining findings"]
@@ -83,7 +83,7 @@ flowchart TD
 |---|---|---|---|
 | **Broad codebase discovery** | `research` subagent (optional) | `flash` | Keeps multi-file search output out of main planning context |
 | **Commit message drafting** | Inline ([`commit-message-generator`](skills/commit-message-generator/SKILL.md)) | Active | Parent already holds the exact *why* and diff; `--fixup` skips it |
-| **PR code review** | `self` subagent (`PR Code Reviewer`) | `inherit` | Unbiased, full-reasoning audit; reused via `send_message` in Round 2/3 |
+| **PR code review** | `self` subagent (`PR Code Reviewer`) | `pro` | Unbiased, full-reasoning audit on larger model tier; reused via `send_message` in Round 2/3 |
 | **PR title & body drafting** | `research` subagent (`PR Description Drafter`) | `flash` | Keeps verbose `git log` outputs and PR markdown out of parent context |
 
 ---

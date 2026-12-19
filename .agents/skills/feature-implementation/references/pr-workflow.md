@@ -69,14 +69,14 @@ End-to-end shipping procedure for a single agent owning its feature branch and P
 
 > **Skip condition:** Skip Step 5 **only** if Phase 2.4 actually ran, returned `Approve`, and zero edits were made between approval and committing (the committed tree matches the approved working tree). If Phase 2.4 was deferred (small local tweak) **or** any subsequent edits occurred after Phase 2.4 approval, Step 5 **must** run (full or incremental per Step 5.1) before pushing.
 
-Before pushing, run an independent code review via a `self` subagent (`Model: "inherit"`, role `PR Code Reviewer`):
+Before pushing, run an independent code review via a `self` subagent (`Model: "pro"`, role `PR Code Reviewer`):
 
 1. **Determine Review Mode**:
    - **Full Review** (initial PR creation, OR a post-PR follow-up that modifies `src/db/`, `src/server/rpcSchemas.ts`, `src/app/data/repository/types.ts`, or spans > 5 files / > 200 changed lines):
      - Compute `<merge-base>` (`git merge-base origin/develop HEAD`).
-     - Invoke a fresh `self` subagent (`Model: "inherit"`, role `PR Code Reviewer`) instructed to read `.agents/skills/pr-code-review/SKILL.md` and audit the full branch diff (`<merge-base>..HEAD`).
+     - Invoke a fresh `self` subagent (`Model: "pro"`, role `PR Code Reviewer`) instructed to read `.agents/skills/pr-code-review/SKILL.md` and audit the full branch diff (`<merge-base>..HEAD`).
    - **Incremental Review** (scoped post-PR follow-up ≤ 5 files and ≤ 200 changed lines without DB schema, RPC schema, or repository contract changes):
-     - Invoke a fresh `self` subagent (`Model: "inherit"`, role `PR Code Reviewer`) instructed to read `.agents/skills/pr-code-review/SKILL.md`, audit `git diff <pre-fix-sha>..HEAD` plus the full surrounding context of touched files (`pr-code-review` Step 3), and verify zero regressions against the branch's existing behavior.
+     - Invoke a fresh `self` subagent (`Model: "pro"`, role `PR Code Reviewer`) instructed to read `.agents/skills/pr-code-review/SKILL.md`, audit `git diff <pre-fix-sha>..HEAD` plus the full surrounding context of touched files (`pr-code-review` Step 3), and verify zero regressions against the branch's existing behavior.
    - Both modes must return a clear verdict (`Approve` or `Request Changes`) with `file:line` findings grouped by severity (`Blocker`, `Major`, `Minor`, `Nit`).
 2. **Record `prev_reviewed_sha`** (`git rev-parse HEAD`) after Round 1.
 3. **If `Approve`** (or only optional nits): proceed to Step 6.
