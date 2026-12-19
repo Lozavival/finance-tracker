@@ -182,6 +182,7 @@ describe('useTransactionActions Hook', () => {
           startDate: recurringTx!.date,
           value: 9900,
           frequency: 'monthly',
+          interval: 1,
           limit: { kind: 'infinite' },
         },
         'only-this',
@@ -233,6 +234,7 @@ describe('useTransactionActions Hook', () => {
             startDate: recurringTx.date,
             value: recurringTx.value,
             frequency: 'monthly',
+          interval: 1,
             limit: { kind: 'infinite' },
           },
           'all',
@@ -278,6 +280,7 @@ describe('useTransactionActions Hook', () => {
             startDate: updatedTx.date,
             value: updatedTx.value,
             frequency: 'monthly',
+          interval: 1,
             limit: { kind: 'infinite' },
           },
           {
@@ -347,6 +350,7 @@ describe('useTransactionActions Hook', () => {
             startDate: recurringTx.date,
             value: recurringTx.value,
             frequency: 'monthly',
+          interval: 1,
             limit: { kind: 'infinite' },
           },
           {
@@ -390,6 +394,7 @@ describe('useTransactionActions Hook', () => {
             startDate: currentTx.date,
             value: currentTx.value,
             frequency: 'monthly',
+          interval: 1,
             limit: { kind: 'infinite' },
           },
           {

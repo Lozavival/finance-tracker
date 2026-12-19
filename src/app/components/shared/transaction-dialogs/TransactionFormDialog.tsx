@@ -26,9 +26,15 @@ import { DirectionToggle, DialogMode } from './DirectionToggle';
 import { OptionSelect } from '@/components/shared/OptionSelect';
 import { DateField, type DateFieldValidationState } from '@/components/shared/DateField';
 import { InstallmentsField } from './InstallmentsField';
-import { RecurringField, MAX_RECURRING_MONTHS } from './RecurringField';
+import { RecurringField } from './RecurringField';
 import { MAX_INSTALLMENTS } from '@/data/installments';
-import { type RecurringScope } from '@/data/recurring';
+import {
+  DEFAULT_RECURRENCE_INTERVAL,
+  MAX_RECURRENCE_INTERVAL,
+  MAX_RECURRING_COUNT,
+  type RecurrenceFrequency,
+  type RecurringScope,
+} from '@/data/recurring';
 import { type TransactionDraft, type EditingTarget } from '@/data/transactions';
 import { useSettings } from '@/state/SettingsContext';
 import { cn } from '@/lib/utils';
@@ -62,7 +68,16 @@ const NO_PAYMENT_METHOD = '__none__';
 
 type FormErrors = Partial<
   Record<
-    'description' | 'value' | 'toValue' | 'date' | 'banks' | 'account' | 'type' | 'installments' | 'recurringCount',
+    | 'description'
+    | 'value'
+    | 'toValue'
+    | 'date'
+    | 'banks'
+    | 'account'
+    | 'type'
+    | 'installments'
+    | 'recurringCount'
+    | 'recurringInterval',
     string
   >
 >;
@@ -92,6 +107,8 @@ export function TransactionFormDialog({
 
   // Recurrence
   const [isRecurring, setIsRecurring] = useState(false);
+  const [recurringFrequency, setRecurringFrequency] = useState<RecurrenceFrequency>('monthly');
+  const [recurringInterval, setRecurringInterval] = useState<number | ''>(DEFAULT_RECURRENCE_INTERVAL);
   const [recurringLimitKind, setRecurringLimitKind] = useState<'infinite' | 'count'>('infinite');
   const [recurringCount, setRecurringCount] = useState<number | ''>(3);
 
@@ -237,6 +254,8 @@ export function TransactionFormDialog({
       setPaymentMethodId(allowedMethods[0]?.id || NO_PAYMENT_METHOD);
       setInstallments(1);
       setIsRecurring(Boolean(initialRecurring));
+      setRecurringFrequency('monthly');
+      setRecurringInterval(DEFAULT_RECURRENCE_INTERVAL);
       setRecurringLimitKind('infinite');
       setRecurringCount(3);
       setFromAccountId(firstAcc);
@@ -268,6 +287,10 @@ export function TransactionFormDialog({
       setPaymentMethodId(NO_PAYMENT_METHOD);
       setInstallments(1);
       setIsRecurring(false);
+      setRecurringFrequency('monthly');
+      setRecurringInterval(DEFAULT_RECURRENCE_INTERVAL);
+      setRecurringLimitKind('infinite');
+      setRecurringCount(3);
     } else if (editing.kind === 'installments') {
       const first = editing.series[0];
       if (!first) return;
@@ -283,6 +306,10 @@ export function TransactionFormDialog({
       setPaymentMethodId(first.paymentMethodId ?? NO_PAYMENT_METHOD);
       setInstallments(editing.series.length);
       setIsRecurring(false);
+      setRecurringFrequency('monthly');
+      setRecurringInterval(DEFAULT_RECURRENCE_INTERVAL);
+      setRecurringLimitKind('infinite');
+      setRecurringCount(3);
       setFromAccountId(firstAcc);
       setFromCurrency(getAccountCurrencies(findAccount(firstAcc))[0] || 'USD');
       setToAccountId(secondAcc);
@@ -306,6 +333,8 @@ export function TransactionFormDialog({
       );
       setInstallments(1);
       setIsRecurring(true);
+      setRecurringFrequency(recurringMeta?.frequency ?? 'monthly');
+      setRecurringInterval(recurringMeta?.interval ?? DEFAULT_RECURRENCE_INTERVAL);
       if (recurringMeta?.total) {
         setRecurringLimitKind('count');
         setRecurringCount(recurringMeta.total);
@@ -334,6 +363,8 @@ export function TransactionFormDialog({
       );
       setInstallments(1);
       setIsRecurring(Boolean(tx.recurring));
+      setRecurringFrequency(tx.recurring?.frequency ?? 'monthly');
+      setRecurringInterval(tx.recurring?.interval ?? DEFAULT_RECURRENCE_INTERVAL);
       if (tx.recurring?.total) {
         setRecurringLimitKind('count');
         setRecurringCount(tx.recurring.total);
@@ -449,13 +480,23 @@ export function TransactionFormDialog({
     if (canUseInstallments && !isRecurring && !isInstallmentsValid) {
       nextErrors.installments = t('transactions.errors.invalidInstallments', { max: MAX_INSTALLMENTS });
     }
+    const isRecurringIntervalValid =
+      typeof recurringInterval === 'number' &&
+      Number.isInteger(recurringInterval) &&
+      recurringInterval >= 1 &&
+      recurringInterval <= MAX_RECURRENCE_INTERVAL;
+    if (mode !== 'transfer' && isRecurring && !isRecurringIntervalValid) {
+      nextErrors.recurringInterval = t('transactions.errors.invalidRecurringInterval', {
+        max: MAX_RECURRENCE_INTERVAL,
+      });
+    }
     const isRecurringCountValid =
       typeof recurringCount === 'number' &&
       Number.isInteger(recurringCount) &&
       recurringCount >= 1 &&
-      recurringCount <= MAX_RECURRING_MONTHS;
+      recurringCount <= MAX_RECURRING_COUNT;
     if (mode !== 'transfer' && isRecurring && recurringLimitKind === 'count' && !isRecurringCountValid) {
-      nextErrors.recurringCount = t('transactions.errors.invalidRecurringCount', { max: MAX_RECURRING_MONTHS });
+      nextErrors.recurringCount = t('transactions.errors.invalidRecurringCount', { max: MAX_RECURRING_COUNT });
     }
     if (
       effectiveInstallments > 1 &&
@@ -540,7 +581,8 @@ export function TransactionFormDialog({
         },
         startDate: date,
         value: valueCents,
-        frequency: 'monthly',
+        frequency: recurringFrequency,
+        interval: typeof recurringInterval === 'number' ? recurringInterval : DEFAULT_RECURRENCE_INTERVAL,
         limit:
           recurringLimitKind === 'count'
             ? { kind: 'count', count: Math.max(1, Number(recurringCount) || 1) }
@@ -724,7 +766,7 @@ export function TransactionFormDialog({
                     <div className="space-y-2">
                       <Label htmlFor="transaction-value" className="text-foreground">
                         {isRecurring
-                          ? `${t('transactions.valuePerMonth')} (${currency === 'BRL' ? 'R$' : '$'})`
+                          ? `${t('transactions.valuePerOccurrence')} (${currency === 'BRL' ? 'R$' : '$'})`
                           : effectiveInstallments > 1
                             ? `${t('common.totalValue')} (${currency === 'BRL' ? 'R$' : '$'})`
                             : `${t('common.value')} (${currency === 'BRL' ? 'R$' : '$'})`}
@@ -826,8 +868,21 @@ export function TransactionFormDialog({
                             setInstallments(1);
                             setErrors(prev => (prev.installments ? { ...prev, installments: undefined } : prev));
                           } else {
-                            setErrors(prev => (prev.recurringCount ? { ...prev, recurringCount: undefined } : prev));
+                            setErrors(prev =>
+                              prev.recurringCount || prev.recurringInterval
+                                ? { ...prev, recurringCount: undefined, recurringInterval: undefined }
+                                : prev,
+                            );
                           }
+                        }}
+                        frequency={recurringFrequency}
+                        onFrequencyChange={setRecurringFrequency}
+                        interval={recurringInterval}
+                        onIntervalChange={val => {
+                          setRecurringInterval(val);
+                          setErrors(prev =>
+                            prev.recurringInterval ? { ...prev, recurringInterval: undefined } : prev,
+                          );
                         }}
                         limitKind={recurringLimitKind}
                         onLimitKindChange={kind => {
@@ -841,7 +896,8 @@ export function TransactionFormDialog({
                           setRecurringCount(val);
                           setErrors(prev => (prev.recurringCount ? { ...prev, recurringCount: undefined } : prev));
                         }}
-                        error={errors.recurringCount}
+                        intervalError={errors.recurringInterval}
+                        countError={errors.recurringCount}
                         disabled={isEditingRule}
                       />
                     )}

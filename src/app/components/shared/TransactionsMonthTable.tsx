@@ -11,6 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { formatSignedValue, groupTransactionsByMonth, Transaction } from '@/data/transactions';
 import { formatInstallmentLabel } from '@/data/installments';
 import { formatRecurringLabel } from '@/data/recurring';
+import { formatRecurringCadence } from './recurringLabels';
 import { formatRowDate, getToday } from '@/data/dates';
 import { useSettings } from '@/state/SettingsContext';
 import { CategoryChip } from '@/components/shared/CategoryChip';
@@ -119,7 +120,16 @@ export function TransactionsMonthTable({
                         {transaction.recurring && (
                           <span className="shrink-0 inline-flex items-center gap-1 text-xs rounded-md bg-theme-cyan/15 border border-theme-cyan/30 px-1.5 py-0.5 text-theme-cyan font-medium">
                             <Repeat className="w-3 h-3 shrink-0" />
-                            <span>{formatRecurringLabel(transaction.recurring, t('transactions.repeatMonthly'))}</span>
+                            <span>
+                              {formatRecurringLabel(
+                                transaction.recurring,
+                                formatRecurringCadence(
+                                  t,
+                                  transaction.recurring.frequency,
+                                  transaction.recurring.interval,
+                                ),
+                              )}
+                            </span>
                           </span>
                         )}
                       </div>

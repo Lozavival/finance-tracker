@@ -44,9 +44,11 @@ import {
 } from '../app/data/transactions';
 import { buildInstallments } from '../app/data/installments';
 import {
+  type RecurrenceFrequency,
   type RecurringRule,
   type RecurringScope,
   buildRecurringTransactions,
+  normalizeRecurrenceInterval,
   planRecurringEdit,
 } from '../app/data/recurring';
 import { buildStatements } from '../app/data/cardStatements';
@@ -83,7 +85,57 @@ type RawSqliteTransactionRow = {
   created_at: string;
 };
 
-function mapRowToTransaction(row: typeof schema.transactions.$inferSelect): Transaction {
+type RecurringRuleMeta = Pick<RecurringRule, 'frequency' | 'interval' | 'limit'>;
+
+function buildRuleMetaMap(rules: RecurringRule[]): Map<string, RecurringRuleMeta> {
+  const map = new Map<string, RecurringRuleMeta>();
+  for (const r of rules) {
+    map.set(r.id, { frequency: r.frequency, interval: r.interval, limit: r.limit });
+  }
+  return map;
+}
+
+function mapRowToRecurringMeta(
+  ruleId: string,
+  iteration: number,
+  total: number | null,
+  ruleMetaMap?: Map<string, RecurringRuleMeta>,
+) {
+  const meta = ruleMetaMap?.get(ruleId);
+  return {
+    ruleId,
+    iteration,
+    frequency: meta?.frequency ?? ('monthly' as const),
+    interval: normalizeRecurrenceInterval(meta?.interval),
+    ...(total !== null ? { total } : {}),
+  };
+}
+
+function mapRowToRecurringRule(r: typeof schema.recurringRules.$inferSelect): RecurringRule {
+  return {
+    id: r.id,
+    description: r.description,
+    value: r.amountCents,
+    currency: r.currency as SupportedCurrency,
+    direction: r.direction as Direction,
+    typeId: r.typeId,
+    accountId: r.accountId,
+    ...(r.paymentMethodId ? { paymentMethodId: r.paymentMethodId } : {}),
+    startDate: parseLocalDate(r.startDate),
+    frequency: r.frequency as RecurrenceFrequency,
+    interval: normalizeRecurrenceInterval(r.interval),
+    limit:
+      r.limitKind === 'count' && r.limitCount !== null ? { kind: 'count', count: r.limitCount } : { kind: 'infinite' },
+    status: r.status as 'active' | 'canceled',
+    createdAt: parseLocalDate(r.createdAt),
+    ...(r.canceledAt ? { canceledAt: parseLocalDate(r.canceledAt) } : {}),
+  };
+}
+
+function mapRowToTransaction(
+  row: typeof schema.transactions.$inferSelect,
+  ruleMetaMap?: Map<string, RecurringRuleMeta>,
+): Transaction {
   return {
     id: row.id,
     date: parseLocalDate(row.date),
@@ -106,18 +158,16 @@ function mapRowToTransaction(row: typeof schema.transactions.$inferSelect): Tran
       : {}),
     ...(row.recurringRuleId && row.recurringIndex !== null
       ? {
-          recurring: {
-            ruleId: row.recurringRuleId,
-            iteration: row.recurringIndex,
-            frequency: 'monthly' as const,
-            ...(row.recurringTotal !== null ? { total: row.recurringTotal } : {}),
-          },
+          recurring: mapRowToRecurringMeta(row.recurringRuleId, row.recurringIndex, row.recurringTotal, ruleMetaMap),
         }
       : {}),
   };
 }
 
-function mapRawRowToTransaction(row: RawSqliteTransactionRow): Transaction {
+function mapRawRowToTransaction(
+  row: RawSqliteTransactionRow,
+  ruleMetaMap?: Map<string, RecurringRuleMeta>,
+): Transaction {
   return {
     id: row.id,
     date: parseLocalDate(row.date),
@@ -140,12 +190,12 @@ function mapRawRowToTransaction(row: RawSqliteTransactionRow): Transaction {
       : {}),
     ...(row.recurring_rule_id && row.recurring_index !== null
       ? {
-          recurring: {
-            ruleId: row.recurring_rule_id,
-            iteration: row.recurring_index,
-            frequency: 'monthly' as const,
-            ...(row.recurring_total !== null ? { total: row.recurring_total } : {}),
-          },
+          recurring: mapRowToRecurringMeta(
+            row.recurring_rule_id,
+            row.recurring_index,
+            row.recurring_total,
+            ruleMetaMap,
+          ),
         }
       : {}),
   };
@@ -351,25 +401,7 @@ export class SqliteRepository implements FinanceRepository {
       .where(eq(schema.recurringRules.workspaceId, this.workspaceId))
       .all();
 
-    return rows.map(r => ({
-      id: r.id,
-      description: r.description,
-      value: r.amountCents,
-      currency: r.currency as SupportedCurrency,
-      direction: r.direction as Direction,
-      typeId: r.typeId,
-      accountId: r.accountId,
-      ...(r.paymentMethodId ? { paymentMethodId: r.paymentMethodId } : {}),
-      startDate: parseLocalDate(r.startDate),
-      frequency: 'monthly',
-      limit:
-        r.limitKind === 'count' && r.limitCount !== null
-          ? { kind: 'count', count: r.limitCount }
-          : { kind: 'infinite' },
-      status: r.status as 'active' | 'canceled',
-      createdAt: parseLocalDate(r.createdAt),
-      ...(r.canceledAt ? { canceledAt: parseLocalDate(r.canceledAt) } : {}),
-    }));
+    return rows.map(mapRowToRecurringRule);
   }
 
   private loadWindowedTransactionsAndRollups(
@@ -379,6 +411,7 @@ export class SqliteRepository implements FinanceRepository {
     transactions: Transaction[];
     historicalRollups: Record<string, number>;
   } {
+    const ruleMetaMap = buildRuleMetaMap(this.loadRecurringRulesFromDb());
     if (!cutoffDateStr) {
       const allRows = this.conn.db
         .select()
@@ -388,7 +421,7 @@ export class SqliteRepository implements FinanceRepository {
         .all();
 
       return {
-        transactions: allRows.map(mapRowToTransaction),
+        transactions: allRows.map(row => mapRowToTransaction(row, ruleMetaMap)),
         historicalRollups: {},
       };
     }
@@ -431,7 +464,7 @@ export class SqliteRepository implements FinanceRepository {
       .orderBy(asc(schema.transactions.date))
       .all();
 
-    const windowTransactions = windowRows.map(mapRowToTransaction);
+    const windowTransactions = windowRows.map(row => mapRowToTransaction(row, ruleMetaMap));
 
     // 3. Handle credit card transactions prior to cutoffDate so billing cycles are 100% exact
     const creditCardMethodIds = new Set(
@@ -453,7 +486,7 @@ export class SqliteRepository implements FinanceRepository {
         .all();
 
       if (preWindowCardRows.length > 0) {
-        const preWindowCardTxs = preWindowCardRows.map(mapRowToTransaction);
+        const preWindowCardTxs = preWindowCardRows.map(row => mapRowToTransaction(row, ruleMetaMap));
         const allCardTxs = [
           ...preWindowCardTxs,
           ...windowTransactions.filter(t => isCreditCard(settings, t.paymentMethodId)),
@@ -553,7 +586,8 @@ export class SqliteRepository implements FinanceRepository {
 
     this.logger?.debug(`fetchTransactions returned ${rows.length} transactions`);
 
-    return Promise.resolve(rows.map(mapRowToTransaction));
+    const ruleMetaMap = buildRuleMetaMap(this.loadRecurringRulesFromDb());
+    return Promise.resolve(rows.map(row => mapRowToTransaction(row, ruleMetaMap)));
   }
 
   searchTransactions(query: TransactionSearchQuery): Promise<TransactionSearchResult> {
@@ -603,8 +637,9 @@ export class SqliteRepository implements FinanceRepository {
     const rows = this.conn.db.all<RawSqliteTransactionRow>(selectQuery);
     endTimer?.();
     this.logger?.debug(`searchTransactions matched ${totalCount} rows (returning ${rows.length})`);
+    const ruleMetaMap = buildRuleMetaMap(this.loadRecurringRulesFromDb());
     return Promise.resolve({
-      transactions: rows.map(mapRawRowToTransaction),
+      transactions: rows.map(row => mapRawRowToTransaction(row, ruleMetaMap)),
       totalCount,
     });
   }
@@ -699,25 +734,7 @@ export class SqliteRepository implements FinanceRepository {
             .get();
 
           if (ruleRow) {
-            originalRule = {
-              id: ruleRow.id,
-              description: ruleRow.description,
-              value: ruleRow.amountCents,
-              currency: ruleRow.currency as SupportedCurrency,
-              direction: ruleRow.direction as Direction,
-              typeId: ruleRow.typeId,
-              accountId: ruleRow.accountId,
-              ...(ruleRow.paymentMethodId ? { paymentMethodId: ruleRow.paymentMethodId } : {}),
-              startDate: parseLocalDate(ruleRow.startDate),
-              frequency: 'monthly',
-              limit:
-                ruleRow.limitKind === 'count' && ruleRow.limitCount !== null
-                  ? { kind: 'count', count: ruleRow.limitCount }
-                  : { kind: 'infinite' },
-              status: ruleRow.status as 'active' | 'canceled',
-              createdAt: parseLocalDate(ruleRow.createdAt),
-              ...(ruleRow.canceledAt ? { canceledAt: parseLocalDate(ruleRow.canceledAt) } : {}),
-            };
+            originalRule = mapRowToRecurringRule(ruleRow);
           }
 
           if (draft.kind === 'recurring') {
@@ -735,7 +752,8 @@ export class SqliteRepository implements FinanceRepository {
                 )
                 .orderBy(asc(schema.transactions.date))
                 .all();
-              const ruleTransactions = ruleRows.map(mapRowToTransaction);
+              const ruleMetaMap = originalRule ? buildRuleMetaMap([originalRule]) : undefined;
+              const ruleTransactions = ruleRows.map(row => mapRowToTransaction(row, ruleMetaMap));
               let txIdIdx = 0;
               const plan = planRecurringEdit({
                 draft,
@@ -772,6 +790,7 @@ export class SqliteRepository implements FinanceRepository {
                   paymentMethodId: rule.paymentMethodId ?? null,
                   startDate: toLocalDateString(rule.startDate),
                   frequency: rule.frequency,
+                  interval: normalizeRecurrenceInterval(rule.interval),
                   limitKind: rule.limit.kind,
                   limitCount: rule.limit.kind === 'count' ? rule.limit.count : null,
                   status: rule.status,
@@ -898,6 +917,7 @@ export class SqliteRepository implements FinanceRepository {
             paymentMethodId: draft.transaction.paymentMethodId,
             startDate: draft.startDate,
             frequency: draft.frequency,
+            interval: normalizeRecurrenceInterval(draft.interval),
             limit: draft.limit,
             status: 'active',
             createdAt: originalRule?.createdAt ?? getToday(),
@@ -917,6 +937,7 @@ export class SqliteRepository implements FinanceRepository {
               paymentMethodId: newRule.paymentMethodId ?? null,
               startDate: toLocalDateString(newRule.startDate),
               frequency: newRule.frequency,
+              interval: newRule.interval,
               limitKind: newRule.limit.kind,
               limitCount: newRule.limit.kind === 'count' ? newRule.limit.count : null,
               status: newRule.status,

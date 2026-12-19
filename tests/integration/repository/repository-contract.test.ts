@@ -148,6 +148,7 @@ describe('FinanceRepository Contract Parity (InMemory vs SQLite)', () => {
       startDate: parseLocalDate('2026-01-10'),
       value: 2000,
       frequency: 'monthly',
+      interval: 1,
       limit: { kind: 'count', count: 4 },
       transaction: {
         description: 'Cloud Plan',
@@ -242,6 +243,7 @@ describe('FinanceRepository Contract Parity (InMemory vs SQLite)', () => {
       startDate: parseLocalDate('2026-01-15'),
       value: 5000,
       frequency: 'monthly',
+      interval: 1,
       limit: { kind: 'count', count: 3 },
       transaction: {
         description: 'Gym',
@@ -302,6 +304,7 @@ describe('FinanceRepository Contract Parity (InMemory vs SQLite)', () => {
         startDate: parseLocalDate('2026-01-15'),
         value: 1000,
         frequency: 'monthly',
+      interval: 1,
         limit: { kind: 'count', count: 3 },
         transaction: {
           description: 'Streaming',
@@ -326,6 +329,7 @@ describe('FinanceRepository Contract Parity (InMemory vs SQLite)', () => {
         startDate: sA[0].date,
         value: 1200,
         frequency: 'monthly',
+      interval: 1,
         limit: { kind: 'count', count: 3 },
         transaction: {
           description: 'Streaming Jan',
@@ -344,6 +348,7 @@ describe('FinanceRepository Contract Parity (InMemory vs SQLite)', () => {
         startDate: mA[0].date,
         value: 1200,
         frequency: 'monthly',
+      interval: 1,
         limit: { kind: 'count', count: 3 },
         transaction: {
           description: 'Streaming Jan',
@@ -365,6 +370,7 @@ describe('FinanceRepository Contract Parity (InMemory vs SQLite)', () => {
         startDate: sSeriesA[1].date,
         value: 1500,
         frequency: 'monthly',
+      interval: 1,
         limit: { kind: 'count', count: 3 },
         transaction: {
           description: 'Streaming Updated',
@@ -383,6 +389,7 @@ describe('FinanceRepository Contract Parity (InMemory vs SQLite)', () => {
         startDate: mSeriesA[1].date,
         value: 1500,
         frequency: 'monthly',
+      interval: 1,
         limit: { kind: 'count', count: 3 },
         transaction: {
           description: 'Streaming Updated',
@@ -435,6 +442,7 @@ describe('FinanceRepository Contract Parity (InMemory vs SQLite)', () => {
           startDate: sRemaining[0].date,
           value: 1500,
           frequency: 'monthly',
+      interval: 1,
           limit: { kind: 'count', count: 3 },
           transaction: {
             description: 'Streaming Updated',
@@ -453,6 +461,7 @@ describe('FinanceRepository Contract Parity (InMemory vs SQLite)', () => {
           startDate: mRemaining[0].date,
           value: 1500,
           frequency: 'monthly',
+      interval: 1,
           limit: { kind: 'count', count: 3 },
           transaction: {
             description: 'Streaming Updated',

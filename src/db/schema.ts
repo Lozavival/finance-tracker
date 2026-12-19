@@ -153,9 +153,10 @@ export const recurringRules = sqliteTable(
       .references(() => accounts.id, { onDelete: 'cascade' }),
     paymentMethodId: text('payment_method_id').references(() => paymentMethods.id, { onDelete: 'restrict' }),
     startDate: text('start_date').notNull(), // YYYY-MM-DD
-    frequency: text('frequency', { enum: ['monthly'] })
+    frequency: text('frequency', { enum: ['daily', 'weekly', 'monthly', 'yearly'] })
       .notNull()
       .default('monthly'),
+    interval: integer('interval').notNull().default(1),
     limitKind: text('limit_kind', { enum: ['infinite', 'count'] }).notNull(),
     limitCount: integer('limit_count'),
     status: text('status', { enum: ['active', 'canceled'] }).notNull(),

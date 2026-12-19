@@ -75,4 +75,39 @@ describe('RecurringRulesDialog Component', () => {
     expect(screen.queryByText('Salary Deposit')).not.toBeInTheDocument();
     expect(screen.queryByText('Rent')).not.toBeInTheDocument();
   });
+
+  it('displays cadence badge and per-unit text for non-monthly recurring rules', async () => {
+    const initialSettings = createTestSettings();
+    const repository = new InMemoryFinanceRepository('empty');
+    await repository.saveTransactionDraft(
+      {
+        kind: 'recurring',
+        startDate: parseLocalDate('2026-03-01'),
+        value: 8000,
+        frequency: 'weekly',
+        interval: 2,
+        limit: { kind: 'infinite' },
+        transaction: {
+          description: 'Biweekly Tutoring',
+          typeId: 'bills',
+          direction: 'expense',
+          currency: 'USD',
+          accountId: 'test-checking',
+        },
+      },
+      null,
+    );
+
+    renderWithProviders(
+      <RecurringRulesDialog open={true} onOpenChange={vi.fn()} onAddNew={vi.fn()} onEditRule={vi.fn()} />,
+      { initialSettings, repository },
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Biweekly Tutoring')).toBeInTheDocument();
+    });
+
+    expect(screen.getByText('Every 2 weeks')).toBeInTheDocument();
+    expect(screen.getByText('every 2 weeks')).toBeInTheDocument();
+  });
 });

@@ -16,6 +16,7 @@ import {
   type RecurringScope,
   buildRecurringTransactions,
   findRecurringSeries,
+  normalizeRecurrenceInterval,
   planRecurringEdit,
 } from '@/data/recurring';
 import { getFinanceRepository } from '@/data/repository';
@@ -583,6 +584,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
               paymentMethodId: draft.transaction.paymentMethodId,
               startDate: draft.startDate,
               frequency: draft.frequency,
+              interval: normalizeRecurrenceInterval(draft.interval),
               limit: draft.limit,
               status: 'active',
               createdAt: originalRule?.createdAt ?? getToday(),

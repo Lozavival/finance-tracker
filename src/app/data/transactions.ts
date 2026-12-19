@@ -1,6 +1,6 @@
 import { parseLocalDate, getToday, formatShort, formatMonthYear } from './dates';
 import { type TransactionTypeConfig, TRANSFER_TYPE_ID, colorVar } from './settings';
-import { type RecurringInfo, type RecurrenceLimit } from './recurring';
+import { type RecurringInfo, type RecurrenceFrequency, type RecurrenceLimit } from './recurring';
 
 export type TransactionDirection = 'income' | 'expense';
 export const TRANSACTION_DIRECTIONS = ['income', 'expense'] as const;
@@ -61,7 +61,8 @@ export type TransactionDraft =
       transaction: Omit<Transaction, 'id' | 'date' | 'value' | 'installment' | 'recurring'>;
       startDate: Date;
       value: number; // integer cents
-      frequency: 'monthly';
+      frequency: RecurrenceFrequency;
+      interval: number;
       limit: RecurrenceLimit;
     };
 

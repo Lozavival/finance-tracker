@@ -60,6 +60,10 @@ export function addMonthsClamped(date: Date, months: number): Date {
   return d;
 }
 
+export function addYearsClamped(date: Date, years: number): Date {
+  return addMonthsClamped(date, years * 12);
+}
+
 function formatDateSafe(date: Date, locale: string, options: Intl.DateTimeFormatOptions): string {
   if (!(date instanceof Date) || Number.isNaN(date.getTime())) {
     return '';

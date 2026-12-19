@@ -65,6 +65,7 @@ describe('Data Serialization & Deserialization Engine', () => {
       createdAt: parseLocalDate('2025-12-20'),
       canceledAt: parseLocalDate('2026-06-01'),
       frequency: 'monthly',
+      interval: 1,
       limit: { kind: 'count', count: 12 },
       template: {
         description: 'Gym',
@@ -83,6 +84,11 @@ describe('Data Serialization & Deserialization Engine', () => {
 
     const deserialized = deserializeRecurringRule(serialized);
     expect(deserialized).toEqual(rule);
+
+    // Legacy payloads without interval default to 1
+    const legacy = { ...serialized } as Record<string, unknown>;
+    delete legacy.interval;
+    expect(deserializeRecurringRule(legacy as unknown as typeof serialized).interval).toBe(1);
   });
 
   it('round-trips WorkspaceSnapshot', () => {
@@ -145,6 +151,7 @@ describe('Data Serialization & Deserialization Engine', () => {
       startDate: parseLocalDate('2026-05-01'),
       value: 1500,
       frequency: 'monthly',
+      interval: 1,
       limit: { kind: 'infinite' },
       transaction: {
         description: 'iCloud',

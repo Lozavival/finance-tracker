@@ -114,9 +114,9 @@ This document describes the operational user journeys of the Finance Tracker app
 
 1. User navigates to `/transactions` and clicks "Recurring Rules".
 2. The recurring rules dialog opens displaying all configured recurring rules; user clicks "New rule".
-3. Transaction form opens in recurring mode; user enters description, monthly amount, category, account, optional payment method (for expenses, defaulting to the account's primary method or "None"), start date, and optional recurrence limit (ongoing or fixed number of occurrences).
-4. If required fields are missing or amount is non-positive, validation highlights invalid fields → **END**.
-5. User submits the rule (or cancels/closes without saving, which returns to the Recurring Rules dialog); projected monthly occurrences are generated up to the 24-month horizon (or fixed count), linking each instance to the rule, and the Recurring Rules dialog reopens.
+3. Transaction form opens in recurring mode; user enters description, amount per occurrence, category, account, optional payment method (for expenses, defaulting to the account's primary method or "None"), start date, recurrence cadence (interval and daily, weekly, monthly, or yearly unit), and duration (ongoing or fixed number of occurrences).
+4. If required fields are missing, amount is non-positive, or interval/count is out of range, validation highlights invalid fields → **END**.
+5. User submits the rule (or cancels/closes without saving, which returns to the Recurring Rules dialog); projected occurrences are generated up to the 24-month horizon or fixed count, linking each instance to the rule, and the Recurring Rules dialog reopens.
 6. The recurring rule and projected occurrences are persisted to database.
 7. Future occurrences populate future monthly transaction tables and integrate into the balance forecasting engine.
 8. The new rule appears as active in the Recurring Rules dialog.
@@ -132,7 +132,7 @@ This document describes the operational user journeys of the Finance Tracker app
 1. User opens the Recurring Rules dialog from `/transactions`; active rules are listed at the top, while any canceled rules are grouped in a collapsed-by-default section at the bottom ("Show canceled").
 2. User finds the target rule (expanding the canceled section if needed to delete a canceled rule) and clicks "Edit" (available on active rules only), "Stop Recurrence" (available on active rules only), or "Delete".
 3. If "Edit" is chosen:
-   - The Recurring Rules dialog closes and the transaction form opens pre-filled with the rule's template, with the monthly recurrence toggle locked on, transfer mode disabled, and a warning banner explaining that changes can be applied from now on or across the entire series.
+   - The Recurring Rules dialog closes and the transaction form opens pre-filled with the rule's template, with the recurrence toggle locked on, transfer mode disabled, and a warning banner explaining that changes can be applied from now on or across the entire series.
    - If user clicks "Cancel" (or closes the form without saving), the Recurring Rules dialog reopens.
    - User modifies the desired fields, clicks "Save Changes", and chooses between updating from the next scheduled occurrence forward (preserving past occurrences) or updating all occurrences in the series; upon saving, the Recurring Rules dialog reopens.
 4. If "Stop Recurrence" is chosen:

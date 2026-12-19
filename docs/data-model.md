@@ -134,7 +134,8 @@ erDiagram
         TEXT account_id FK
         TEXT payment_method_id FK "nullable"
         TEXT start_date "YYYY-MM-DD"
-        TEXT frequency "'monthly'"
+        TEXT frequency "'daily' | 'weekly' | 'monthly' | 'yearly'"
+        INTEGER interval "integer >= 1"
         TEXT limit_kind "'infinite' | 'count'"
         INTEGER limit_count "nullable"
         TEXT status "'active' | 'canceled'"
@@ -254,7 +255,7 @@ Defines high-level budget buckets (e.g., Needs, Wants, Savings) and maps each ex
 
 ### 7. `recurring_rules`
 
-Stores recurring monthly income or expense templates used to project occurrences into `transactions`.
+Stores recurring income or expense templates used to project occurrences into `transactions`.
 
 | Column | SQLite Type | Constraints / Default | Description |
 | :--- | :--- | :--- | :--- |
@@ -268,7 +269,8 @@ Stores recurring monthly income or expense templates used to project occurrences
 | `account_id` | `TEXT` | `NOT NULL REFERENCES accounts(id) ON DELETE CASCADE` | Target account ID. |
 | `payment_method_id` | `TEXT` | `REFERENCES payment_methods(id) ON DELETE RESTRICT` | Optional payment method (`RESTRICT` requires reassignment before method deletion). |
 | `start_date` | `TEXT` | `NOT NULL` | First occurrence date (`YYYY-MM-DD`). |
-| `frequency` | `TEXT` | `NOT NULL DEFAULT 'monthly'` | Recurrence cadence (`'monthly'`). |
+| `frequency` | `TEXT` | `NOT NULL DEFAULT 'monthly'` | Recurrence unit (`'daily'`, `'weekly'`, `'monthly'`, or `'yearly'`). |
+| `interval` | `INTEGER` | `NOT NULL DEFAULT 1` | Positive integer step between occurrences (`1..99`, e.g., `2` + `'weekly'` = biweekly). |
 | `limit_kind` | `TEXT` | `NOT NULL` | Projection bound (`'infinite'` or `'count'`). |
 | `limit_count` | `INTEGER` | Nullable | Total occurrence count when `limit_kind = 'count'`. |
 | `status` | `TEXT` | `NOT NULL` | Lifecycle status (`'active'` or `'canceled'`). |

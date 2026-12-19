@@ -1,9 +1,13 @@
 import { z } from 'zod';
 import { SEARCH_MIN_LENGTH } from '../app/data/search';
 import { MAX_INSTALLMENTS } from '../app/data/installments';
-import { RECURRING_SCOPES } from '../app/data/recurring';
+import {
+  MAX_RECURRENCE_INTERVAL,
+  MAX_RECURRING_COUNT,
+  RECURRENCE_FREQUENCIES,
+  RECURRING_SCOPES,
+} from '../app/data/recurring';
 
-const MAX_RECURRING_COUNT = 600;
 const MAX_WINDOW_DAYS = 36500;
 
 export const workspaceQuerySchema = z.object({
@@ -52,6 +56,8 @@ export const directionSchema = z.enum(['income', 'expense']);
 export const supportedCurrencySchema = z.enum(['USD', 'BRL']);
 export const supportedLocaleSchema = z.enum(['en-US', 'pt-BR']);
 export const recurringScopeSchema = z.enum(RECURRING_SCOPES);
+export const recurrenceFrequencySchema = z.enum(RECURRENCE_FREQUENCIES);
+export const recurrenceIntervalSchema = z.number().int().min(1).max(MAX_RECURRENCE_INTERVAL);
 
 export const recurrenceLimitSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('infinite') }),
@@ -80,7 +86,8 @@ export const serializedTransactionSchema = z.object({
     .object({
       ruleId: z.string().min(1).max(200),
       iteration: z.number().int().positive(),
-      frequency: z.literal('monthly').optional(),
+      frequency: recurrenceFrequencySchema.optional(),
+      interval: recurrenceIntervalSchema.optional(),
       total: z.number().int().min(1).max(MAX_RECURRING_COUNT).optional(),
     })
     .optional(),
@@ -124,7 +131,8 @@ export const serializedTransactionDraftSchema = z.discriminatedUnion('kind', [
       installment: true,
     }),
     value: z.number().int().positive(),
-    frequency: z.literal('monthly'),
+    frequency: recurrenceFrequencySchema,
+    interval: recurrenceIntervalSchema.default(1),
     startDate: localDateStringSchema,
     limit: recurrenceLimitSchema,
   }),

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  advanceRecurringDate,
   buildRecurringTransactions,
   findRecurringSeries,
   formatRecurringLabel,
@@ -26,6 +27,7 @@ describe('Recurring Rules Engine', () => {
     paymentMethodId: 'debit',
     startDate: parseLocalDate('2026-01-15'),
     frequency: 'monthly',
+    interval: 1,
     limit: { kind: 'infinite' },
     status: 'active',
     createdAt: parseLocalDate('2026-01-01'),
@@ -40,8 +42,8 @@ describe('Recurring Rules Engine', () => {
       expect(txs[0].recurring).toEqual({
         ruleId: 'rule-netflix',
         iteration: 1,
-        total: undefined,
         frequency: 'monthly',
+        interval: 1,
       });
 
       // 24th month date
@@ -62,6 +64,7 @@ describe('Recurring Rules Engine', () => {
         iteration: 6,
         total: 6,
         frequency: 'monthly',
+        interval: 1,
       });
       expect(toLocalDateString(txs[5].date)).toBe('2026-06-15');
     });
@@ -587,6 +590,200 @@ describe('Recurring Rules Engine', () => {
         status: 'active',
       });
       expect(plan.upsertTransactions.map(t => toLocalDateString(t.date))).toEqual(['2026-02-20', '2026-03-20']);
+    });
+
+    it('recomputes uncustomized dates when changing frequency and interval via all scope', () => {
+      const monthlyRule: RecurringRule = {
+        ...baseRule,
+        startDate: parseLocalDate('2026-01-10'),
+        frequency: 'monthly',
+        interval: 1,
+        limit: { kind: 'count', count: 4 },
+      };
+      const series = buildRecurringTransactions(monthlyRule, i => `tx-freq-${i}`);
+      const plan = planRecurringEdit({
+        draft: {
+          kind: 'recurring',
+          startDate: parseLocalDate('2026-01-10'),
+          value: monthlyRule.value,
+          frequency: 'weekly',
+          interval: 2,
+          limit: { kind: 'count', count: 4 },
+          transaction: {
+            description: monthlyRule.description,
+            direction: monthlyRule.direction,
+            typeId: monthlyRule.typeId,
+            accountId: monthlyRule.accountId,
+            currency: monthlyRule.currency,
+            paymentMethodId: monthlyRule.paymentMethodId,
+          },
+        },
+        ruleId: monthlyRule.id,
+        scope: 'all',
+        anchorTx: series[0],
+        originalRule: monthlyRule,
+        ruleTransactions: series,
+        today: parseLocalDate('2026-01-01'),
+        generateId: () => 'new-id',
+      });
+
+      expect(plan.upsertRules[0]).toMatchObject({ frequency: 'weekly', interval: 2 });
+      expect(plan.upsertTransactions.map(t => toLocalDateString(t.date))).toEqual([
+        '2026-01-10',
+        '2026-01-24',
+        '2026-02-07',
+        '2026-02-21',
+      ]);
+      expect(plan.upsertTransactions[0].recurring).toMatchObject({ frequency: 'weekly', interval: 2 });
+    });
+  });
+
+  describe('multi-frequency rules', () => {
+    it('advances daily, weekly, monthly, and yearly dates with leap-day clamping', () => {
+      expect(toLocalDateString(advanceRecurringDate(parseLocalDate('2026-01-10'), 'daily', 3, 2))).toBe('2026-01-16');
+      expect(toLocalDateString(advanceRecurringDate(parseLocalDate('2026-01-10'), 'weekly', 2, 3))).toBe('2026-02-21');
+      expect(toLocalDateString(advanceRecurringDate(parseLocalDate('2026-01-31'), 'monthly', 1, 1))).toBe('2026-02-28');
+      expect(toLocalDateString(advanceRecurringDate(parseLocalDate('2026-01-31'), 'monthly', 1, 2))).toBe('2026-03-31');
+      expect(toLocalDateString(advanceRecurringDate(parseLocalDate('2024-02-29'), 'yearly', 1, 1))).toBe('2025-02-28');
+      expect(toLocalDateString(advanceRecurringDate(parseLocalDate('2024-02-29'), 'yearly', 4, 1))).toBe('2028-02-29');
+    });
+
+    it('projects ongoing rules over a 24-month calendar horizon capped at MAX_RECURRING_COUNT', () => {
+      const daily = buildRecurringTransactions({ ...baseRule, frequency: 'daily', interval: 1 }, i => `d-${i}`);
+      expect(daily.length).toBeGreaterThanOrEqual(730);
+      expect(daily.length).toBeLessThanOrEqual(MAX_RECURRING_COUNT);
+
+      const biweekly = buildRecurringTransactions({ ...baseRule, frequency: 'weekly', interval: 2 }, i => `bw-${i}`);
+      expect(biweekly.length).toBe(53);
+
+      const quarterly = buildRecurringTransactions({ ...baseRule, frequency: 'monthly', interval: 3 }, i => `q-${i}`);
+      expect(quarterly).toHaveLength(8);
+
+      const yearly = buildRecurringTransactions({ ...baseRule, frequency: 'yearly', interval: 1 }, i => `y-${i}`);
+      expect(yearly).toHaveLength(2);
+    });
+
+    it('shifts startDate accurately for daily, weekly, and yearly all-scope edits', () => {
+      expect(
+        toLocalDateString(
+          resolveAllScopeStartDate(
+            parseLocalDate('2026-01-01'),
+            parseLocalDate('2026-01-15'),
+            parseLocalDate('2026-01-17'),
+            'weekly',
+            2,
+          ),
+        ),
+      ).toBe('2026-01-03');
+
+      expect(
+        toLocalDateString(
+          resolveAllScopeStartDate(
+            parseLocalDate('2026-03-10'),
+            parseLocalDate('2027-03-10'),
+            parseLocalDate('2027-05-15'),
+            'yearly',
+          ),
+        ),
+      ).toBe('2026-05-15');
+    });
+
+    it('recomputes the anchor occurrence date on mid-series all-scope cadence changes', () => {
+      const monthlyRule: RecurringRule = {
+        ...baseRule,
+        startDate: parseLocalDate('2026-01-10'),
+        frequency: 'monthly',
+        interval: 1,
+        limit: { kind: 'count', count: 4 },
+      };
+      const series = buildRecurringTransactions(monthlyRule, i => `tx-mid-${i}`);
+      const plan = planRecurringEdit({
+        draft: {
+          kind: 'recurring',
+          startDate: parseLocalDate('2026-03-10'),
+          value: monthlyRule.value,
+          frequency: 'weekly',
+          interval: 2,
+          limit: { kind: 'count', count: 4 },
+          transaction: {
+            description: monthlyRule.description,
+            direction: monthlyRule.direction,
+            typeId: monthlyRule.typeId,
+            accountId: monthlyRule.accountId,
+            currency: monthlyRule.currency,
+            paymentMethodId: monthlyRule.paymentMethodId,
+          },
+        },
+        ruleId: monthlyRule.id,
+        scope: 'all',
+        anchorTx: series[2], // Mar 10 (#3)
+        originalRule: monthlyRule,
+        ruleTransactions: series,
+        today: parseLocalDate('2026-01-01'),
+        generateId: () => 'new-mid',
+      });
+
+      expect(plan.upsertTransactions.map(t => toLocalDateString(t.date))).toEqual([
+        '2026-01-10',
+        '2026-01-24',
+        '2026-02-07',
+        '2026-02-21',
+      ]);
+    });
+
+    it('advances rule-anchor startDate to >= anchorDate when cadence changes on this-and-future', () => {
+      const monthlyRule: RecurringRule = {
+        ...baseRule,
+        startDate: parseLocalDate('2026-01-15'),
+        frequency: 'monthly',
+        interval: 1,
+        limit: { kind: 'infinite' },
+      };
+      const series = buildRecurringTransactions(monthlyRule, i => `tx-cad-${i}`);
+      const ruleAnchor: Transaction = { ...series[0], id: `__rule_${monthlyRule.id}__` };
+      const plan = planRecurringEdit({
+        draft: {
+          kind: 'recurring',
+          startDate: parseLocalDate('2026-01-20'),
+          value: monthlyRule.value,
+          frequency: 'weekly',
+          interval: 1,
+          limit: { kind: 'infinite' },
+          transaction: {
+            description: monthlyRule.description,
+            direction: monthlyRule.direction,
+            typeId: monthlyRule.typeId,
+            accountId: monthlyRule.accountId,
+            currency: monthlyRule.currency,
+            paymentMethodId: monthlyRule.paymentMethodId,
+          },
+        },
+        ruleId: monthlyRule.id,
+        scope: 'this-and-future',
+        anchorTx: ruleAnchor,
+        originalRule: monthlyRule,
+        ruleTransactions: series,
+        today: parseLocalDate('2026-03-20'),
+        generateId: () => 'new-tx',
+        generateRuleId: () => 'new-rule',
+      });
+
+      const nextRule = plan.upsertRules[1];
+      expect(toLocalDateString(nextRule.startDate) >= '2026-04-15').toBe(true);
+    });
+
+    it('projects 731 daily occurrences across a leap-year 24-month horizon', () => {
+      const leapDaily = buildRecurringTransactions(
+        {
+          ...baseRule,
+          startDate: parseLocalDate('2024-01-01'),
+          frequency: 'daily',
+          interval: 1,
+          limit: { kind: 'infinite' },
+        },
+        i => `ld-${i}`,
+      );
+      expect(leapDaily).toHaveLength(731);
     });
   });
 });

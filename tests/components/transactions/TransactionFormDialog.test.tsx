@@ -450,7 +450,7 @@ describe('TransactionFormDialog Component', () => {
     expect(draft.count).toBe(3);
   });
 
-  it('validates fixed-count recurring months (1-48) and huge overflow values without crashing', () => {
+  it('validates fixed-count recurring occurrences (1-732) and huge overflow values without crashing', () => {
     const onSave = vi.fn();
 
     renderWithProviders(
@@ -475,16 +475,16 @@ describe('TransactionFormDialog Component', () => {
     expect(valueInput).toHaveAttribute('aria-invalid', 'true');
 
     fireEvent.change(valueInput, { target: { value: '50.00' } });
-    fireEvent.click(screen.getByRole('switch', { name: /repeat monthly/i }));
-    fireEvent.click(screen.getByRole('button', { name: /limited/i }));
+    fireEvent.click(screen.getByRole('switch', { name: /^repeat$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /after n/i }));
 
     const recurringInput = document.getElementById('recurring-count') as HTMLInputElement;
-    for (const invalidCount of ['0', '-1', '', '49', '10000000']) {
+    for (const invalidCount of ['0', '-1', '', '733', '10000000']) {
       fireEvent.change(recurringInput, { target: { value: invalidCount } });
       fireEvent.submit(form);
       expect(onSave).not.toHaveBeenCalled();
       expect(recurringInput).toHaveAttribute('aria-invalid', 'true');
-      expect(screen.getByText(/whole number of months between 1 and 48/i)).toBeInTheDocument();
+      expect(screen.getByText(/whole number of occurrences between 1 and 732/i)).toBeInTheDocument();
     }
 
     fireEvent.change(recurringInput, { target: { value: '12' } });
@@ -492,7 +492,103 @@ describe('TransactionFormDialog Component', () => {
     expect(onSave).toHaveBeenCalledTimes(1);
     const draft = onSave.mock.calls[0][0];
     expect(draft.kind).toBe('recurring');
+    expect(draft.frequency).toBe('monthly');
+    expect(draft.interval).toBe(1);
     expect(draft.limit).toEqual({ kind: 'count', count: 12 });
+  });
+
+  it('supports selecting non-monthly frequency and custom interval with validation', () => {
+    const onSave = vi.fn();
+
+    renderWithProviders(
+      <TransactionFormDialog
+        open={true}
+        editing={null}
+        defaultDate={defaultDate}
+        defaultAccount="test-checking"
+        initialRecurring={true}
+        onOpenChange={vi.fn()}
+        onSave={onSave}
+      />,
+      { initialSettings },
+    );
+
+    const form = screen.getByRole('button', { name: /^add transaction$/i }).closest('form')!;
+    fireEvent.change(screen.getByLabelText(/description/i), { target: { value: 'Biweekly Tutoring' } });
+    fireEvent.change(document.getElementById('transaction-value') as HTMLInputElement, { target: { value: '80.00' } });
+
+    // Set interval to 2 and frequency to weekly
+    const intervalInput = document.getElementById('recurring-interval') as HTMLInputElement;
+    fireEvent.change(intervalInput, { target: { value: '0' } });
+    fireEvent.submit(form);
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.getByText(/whole number between 1 and 99/i)).toBeInTheDocument();
+
+    fireEvent.change(intervalInput, { target: { value: '2' } });
+    fireEvent.click(document.getElementById('recurring-frequency') as HTMLElement);
+    fireEvent.click(screen.getByRole('option', { name: /weeks/i }));
+
+    fireEvent.submit(form);
+    expect(onSave).toHaveBeenCalledTimes(1);
+    const draft = onSave.mock.calls[0][0];
+    expect(draft.kind).toBe('recurring');
+    expect(draft.frequency).toBe('weekly');
+    expect(draft.interval).toBe(2);
+    expect(draft.limit.kind).toBe('infinite');
+  });
+
+  it('resets recurrence frequency and interval state when switching to a single transaction', () => {
+    const onSave = vi.fn();
+    const recurringAnchor = {
+      id: 'tx-rec-weekly',
+      date: parseLocalDate('2026-03-01'),
+      description: 'Weekly Gym',
+      typeId: 'bills',
+      direction: 'expense' as const,
+      value: 2000,
+      currency: 'USD' as const,
+      accountId: 'test-checking',
+      recurring: {
+        ruleId: 'rule-gym',
+        iteration: 1,
+        frequency: 'weekly' as const,
+        interval: 2,
+      },
+    };
+    const singleTx = {
+      id: 'tx-single',
+      date: parseLocalDate('2026-03-10'),
+      description: 'Groceries',
+      typeId: 'bills',
+      direction: 'expense' as const,
+      value: 5000,
+      currency: 'USD' as const,
+      accountId: 'test-checking',
+    };
+
+    const { rerender } = renderWithProviders(
+      <TransactionFormDialog
+        open={true}
+        editing={{ kind: 'recurring', ruleId: 'rule-gym', series: [recurringAnchor], anchorTransaction: recurringAnchor }}
+        defaultDate={defaultDate}
+        onOpenChange={vi.fn()}
+        onSave={onSave}
+      />,
+      { initialSettings },
+    );
+
+    rerender(
+      <TransactionFormDialog
+        open={true}
+        editing={{ kind: 'single', transaction: singleTx }}
+        defaultDate={defaultDate}
+        onOpenChange={vi.fn()}
+        onSave={onSave}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('switch', { name: /^repeat$/i }));
+    expect(document.getElementById('recurring-interval')).toHaveValue(1);
   });
 
   it('does not crash when opened with an empty editing.series array', () => {
@@ -658,7 +754,7 @@ describe('TransactionFormDialog Component', () => {
     expect(screen.getByRole('heading', { name: /edit recurring rule/i })).toBeInTheDocument();
     expect(screen.getByText(/apply changes from now on \(preserving past occurrences\)/i)).toBeInTheDocument();
 
-    const repeatSwitch = screen.getByRole('switch', { name: /repeat monthly/i });
+    const repeatSwitch = screen.getByRole('switch', { name: /^repeat$/i });
     expect(repeatSwitch).toBeChecked();
     expect(repeatSwitch).toBeDisabled();
     expect(screen.getByRole('radio', { name: /transfer/i })).toBeDisabled();

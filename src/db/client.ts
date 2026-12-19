@@ -112,6 +112,7 @@ CREATE TABLE IF NOT EXISTS recurring_rules (
   payment_method_id TEXT REFERENCES payment_methods(id) ON DELETE RESTRICT,
   start_date TEXT NOT NULL,
   frequency TEXT NOT NULL DEFAULT 'monthly',
+  interval INTEGER NOT NULL DEFAULT 1,
   limit_kind TEXT NOT NULL,
   limit_count INTEGER,
   status TEXT NOT NULL,
@@ -236,6 +237,16 @@ export function createDatabaseConnection(dbPath?: string, logger?: ServerLogger,
     dbLogger?.error('Failed to apply database schema DDL:', ddlErr);
     throw ddlErr;
   }
+
+  // Idempotent column migrations for pre-existing databases
+  sqlite.transaction(() => {
+    const recurringRuleCols = sqlite.prepare('PRAGMA table_info(recurring_rules)').all() as Array<{ name: string }>;
+    const recurringRuleColNames = new Set(recurringRuleCols.map(c => c.name));
+    if (!recurringRuleColNames.has('interval')) {
+      sqlite.exec('ALTER TABLE recurring_rules ADD COLUMN interval INTEGER NOT NULL DEFAULT 1;');
+      dbLogger?.info('Migrated recurring_rules: added interval column');
+    }
+  })();
 
   // Register deterministic `fold` function for accent & case insensitive queries on short tokens
   sqlite.function('fold', { deterministic: true }, (v: unknown) => (typeof v === 'string' ? foldText(v) : v));

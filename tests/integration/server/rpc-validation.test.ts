@@ -118,12 +118,13 @@ describe('Server RPC Zod Validation Schemas', () => {
       expect(serializedTransactionDraftSchema.safeParse(invalidCount).success).toBe(false);
     });
 
-    it('validates recurring draft with monthly frequency and recurrence limit', () => {
+    it('validates recurring draft with multi-frequency, interval, and recurrence limit', () => {
       const validRecurring = {
         kind: 'recurring',
         startDate: '2026-04-01',
         value: 1200,
-        frequency: 'monthly',
+        frequency: 'weekly',
+        interval: 2,
         limit: { kind: 'infinite' },
         transaction: {
           direction: 'expense',
@@ -134,6 +135,12 @@ describe('Server RPC Zod Validation Schemas', () => {
         },
       };
       expect(serializedTransactionDraftSchema.safeParse(validRecurring).success).toBe(true);
+
+      expect(
+        serializedTransactionDraftSchema.safeParse({ ...validRecurring, frequency: 'hourly' }).success,
+      ).toBe(false);
+      expect(serializedTransactionDraftSchema.safeParse({ ...validRecurring, interval: 0 }).success).toBe(false);
+      expect(serializedTransactionDraftSchema.safeParse({ ...validRecurring, interval: 100 }).success).toBe(false);
     });
 
     it('validates saveTransactionDraft RPC with recurring edit scope and anchorTransaction', () => {

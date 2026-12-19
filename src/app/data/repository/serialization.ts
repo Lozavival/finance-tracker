@@ -1,7 +1,7 @@
 import { parseLocalDate, toLocalDateString } from '../dates';
 import type { AccountConfig, Settings } from '../settings';
 import type { Transaction, TransactionDraft, EditingTarget } from '../transactions';
-import type { RecurringRule } from '../recurring';
+import type { RecurrenceFrequency, RecurringRule } from '../recurring';
 import type { WorkspaceSnapshot } from './types';
 import { logger } from '../../lib/logger';
 
@@ -60,7 +60,8 @@ export type SerializedTransactionDraft =
       transaction: Omit<Transaction, 'id' | 'date' | 'value' | 'recurring' | 'installment'>;
       startDate: string;
       value: number;
-      frequency: 'monthly';
+      frequency: RecurrenceFrequency;
+      interval: number;
       limit: { kind: 'infinite' } | { kind: 'count'; count: number };
     };
 
@@ -120,6 +121,7 @@ export function serializeRecurringRule(rule: RecurringRule): SerializedRecurring
 export function deserializeRecurringRule(rule: SerializedRecurringRule): RecurringRule {
   return {
     ...rule,
+    interval: rule.interval ?? 1,
     startDate: parseLocalDate(rule.startDate),
     createdAt: parseLocalDate(rule.createdAt),
     canceledAt: rule.canceledAt ? parseLocalDate(rule.canceledAt) : undefined,
@@ -209,6 +211,7 @@ export function deserializeDraft(raw: SerializedTransactionDraft): TransactionDr
   }
   return {
     ...raw,
+    interval: raw.interval ?? 1,
     startDate: parseLocalDate(raw.startDate),
   };
 }

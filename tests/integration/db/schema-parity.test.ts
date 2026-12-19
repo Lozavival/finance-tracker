@@ -1,4 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import Database from 'better-sqlite3';
+import { createDatabaseConnection } from '@/../../src/db/client';
 import { createTestDatabase, type TestDatabaseContext } from '../../helpers/db-test-helper';
 
 describe('Database Schema & Constraint Parity', () => {
@@ -98,5 +103,104 @@ describe('Database Schema & Constraint Parity', () => {
 
     expect(Number.isInteger(row.amount_cents)).toBe(true);
     expect(row.amount_cents).toBe(largeAmountCents);
+  });
+
+  it('includes interval column on recurring_rules', () => {
+    const cols = dbCtx.conn.sqlite.prepare('PRAGMA table_info(recurring_rules)').all() as Array<{ name: string }>;
+    const colNames = cols.map(c => c.name);
+    expect(colNames).toContain('interval');
+  });
+
+  it('migrates a legacy recurring_rules table without interval idempotently', () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ft-migration-test-'));
+    const dbPath = path.join(tmpDir, 'legacy.db');
+    try {
+      const raw = new Database(dbPath);
+      raw.exec(`
+        CREATE TABLE workspaces (
+          id TEXT PRIMARY KEY NOT NULL,
+          language TEXT NOT NULL DEFAULT 'en-US',
+          default_currency TEXT NOT NULL DEFAULT 'USD',
+          exchange_rate REAL,
+          exchange_rate_updated_at TEXT,
+          exchange_rate_source TEXT NOT NULL DEFAULT 'none',
+          goals_reference_income_cents INTEGER NOT NULL DEFAULT 100000000,
+          goals_mode TEXT NOT NULL DEFAULT 'percentage',
+          updated_at TEXT NOT NULL
+        );
+        CREATE TABLE accounts (
+          id TEXT PRIMARY KEY NOT NULL,
+          workspace_id TEXT NOT NULL,
+          name TEXT NOT NULL,
+          kind TEXT NOT NULL,
+          initials TEXT NOT NULL,
+          color TEXT NOT NULL,
+          opening_date TEXT NOT NULL,
+          archived INTEGER NOT NULL DEFAULT 0,
+          system INTEGER NOT NULL DEFAULT 0,
+          card_name TEXT,
+          card_limit_cents INTEGER,
+          card_closing_day INTEGER,
+          card_due_day INTEGER,
+          created_at TEXT NOT NULL
+        );
+        CREATE TABLE transaction_types (
+          id TEXT PRIMARY KEY NOT NULL,
+          workspace_id TEXT NOT NULL,
+          name TEXT NOT NULL,
+          direction TEXT NOT NULL,
+          color TEXT NOT NULL,
+          icon TEXT NOT NULL,
+          system_tag TEXT,
+          sort_order INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE TABLE payment_methods (
+          id TEXT PRIMARY KEY NOT NULL,
+          workspace_id TEXT NOT NULL,
+          name TEXT NOT NULL,
+          icon TEXT NOT NULL,
+          system_tag TEXT,
+          sort_order INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE TABLE recurring_rules (
+          id TEXT PRIMARY KEY NOT NULL,
+          workspace_id TEXT NOT NULL,
+          description TEXT NOT NULL,
+          amount_cents INTEGER NOT NULL,
+          currency TEXT NOT NULL,
+          direction TEXT NOT NULL,
+          type_id TEXT NOT NULL,
+          account_id TEXT NOT NULL,
+          payment_method_id TEXT,
+          start_date TEXT NOT NULL,
+          frequency TEXT NOT NULL DEFAULT 'monthly',
+          limit_kind TEXT NOT NULL,
+          limit_count INTEGER,
+          status TEXT NOT NULL,
+          created_at TEXT NOT NULL,
+          canceled_at TEXT
+        );
+        INSERT INTO recurring_rules (id, workspace_id, description, amount_cents, currency, direction, type_id, account_id, start_date, frequency, limit_kind, limit_count, status, created_at)
+        VALUES ('legacy-rule', 'default', 'Legacy Rent', 150000, 'USD', 'expense', 'bills', 'boa', '2026-01-01', 'monthly', 'infinite', NULL, 'active', '2026-01-01');
+      `);
+      raw.close();
+
+      const firstOpen = createDatabaseConnection(dbPath);
+      const row1 = firstOpen.sqlite
+        .prepare('SELECT id, interval FROM recurring_rules WHERE id = ?')
+        .get('legacy-rule') as { id: string; interval: number };
+      expect(row1).toEqual({ id: 'legacy-rule', interval: 1 });
+      firstOpen.sqlite.close();
+
+      // Re-opening must be idempotent
+      const secondOpen = createDatabaseConnection(dbPath);
+      const row2 = secondOpen.sqlite
+        .prepare('SELECT id, interval FROM recurring_rules WHERE id = ?')
+        .get('legacy-rule') as { id: string; interval: number };
+      expect(row2).toEqual({ id: 'legacy-rule', interval: 1 });
+      secondOpen.sqlite.close();
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
   });
 });

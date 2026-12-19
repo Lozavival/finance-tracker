@@ -207,6 +207,7 @@ export function resetAndSeedWorkspace(
             paymentMethodId: rule.paymentMethodId ?? null,
             startDate: toLocalDateString(rule.startDate),
             frequency: rule.frequency,
+            interval: rule.interval,
             limitKind: rule.limit.kind,
             limitCount: rule.limit.kind === 'count' ? rule.limit.count : null,
             status: rule.status,

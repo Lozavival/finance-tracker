@@ -1,4 +1,4 @@
-import { addMonthsClamped, toLocalDateString } from './dates';
+import { addDays, addMonthsClamped, addYearsClamped, diffCalendarDays, toLocalDateString } from './dates';
 import type { Transaction, TransactionDirection, TransactionDraft } from './transactions';
 
 import { type SupportedCurrency } from '@/i18n/types';
@@ -7,19 +7,22 @@ import { logger } from '../lib/logger';
 const recurringLogger = logger.child('Recurring');
 
 export const RECURRING_PROJECTION_MONTHS = 24;
-export const MAX_RECURRING_COUNT = 600;
+export const MAX_RECURRING_COUNT = 732;
+export const DEFAULT_RECURRENCE_INTERVAL = 1;
+export const MAX_RECURRENCE_INTERVAL = 99;
+
+export const RECURRENCE_FREQUENCIES = ['daily', 'weekly', 'monthly', 'yearly'] as const;
+export type RecurrenceFrequency = (typeof RECURRENCE_FREQUENCIES)[number];
 
 export const RECURRING_SCOPES = ['only-this', 'this-and-future', 'all'] as const;
 export type RecurringScope = (typeof RECURRING_SCOPES)[number];
-
-export type RecurrenceFrequency = 'monthly';
 
 export type RecurrenceLimit = { kind: 'infinite' } | { kind: 'count'; count: number };
 
 export type RecurringRule = {
   id: string;
   description: string;
-  value: number; // monthly amount in integer cents
+  value: number; // amount per occurrence in integer cents
   currency: SupportedCurrency;
   direction: TransactionDirection;
   typeId: string;
@@ -27,6 +30,7 @@ export type RecurringRule = {
   paymentMethodId?: string;
   startDate: Date;
   frequency: RecurrenceFrequency;
+  interval: number; // integer >= 1 (e.g., 2 + 'weekly' = biweekly)
   limit: RecurrenceLimit;
   status: 'active' | 'canceled';
   createdAt: Date;
@@ -36,26 +40,115 @@ export type RecurringRule = {
 export type RecurringInfo = {
   ruleId: string;
   iteration: number; // 1-based index (1, 2, 3...)
-  total?: number; // total count if fixed; undefined if infinite
+  total?: number; // total count if fixed count; undefined if infinite
   frequency: RecurrenceFrequency;
+  interval?: number; // defaults to 1 if omitted
 };
+
+export function normalizeRecurrenceInterval(interval?: number): number {
+  if (typeof interval !== 'number' || !Number.isFinite(interval)) {
+    return DEFAULT_RECURRENCE_INTERVAL;
+  }
+  return Math.min(MAX_RECURRENCE_INTERVAL, Math.max(1, Math.trunc(interval)));
+}
+
+/**
+ * Advances a recurrence start date by `step` occurrences of `(frequency, interval)`,
+ * anchoring relative to `startDate` so month-end and leap-day clamping stay consistent
+ * (e.g., Jan 31 -> Feb 28 -> Mar 31).
+ */
+export function advanceRecurringDate(
+  startDate: Date,
+  frequency: RecurrenceFrequency,
+  interval: number,
+  step: number,
+): Date {
+  const safeInterval = normalizeRecurrenceInterval(interval);
+  const delta = step * safeInterval;
+  if (delta === 0) {
+    return new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate(), 0, 0, 0, 0);
+  }
+  switch (frequency) {
+    case 'daily':
+      return addDays(startDate, delta);
+    case 'weekly':
+      return addDays(startDate, delta * 7);
+    case 'yearly':
+      return addYearsClamped(startDate, delta);
+    case 'monthly':
+    default:
+      return addMonthsClamped(startDate, delta);
+  }
+}
+
+export function isSameRecurrenceLimit(a: RecurrenceLimit, b: RecurrenceLimit): boolean {
+  if (a.kind !== b.kind) return false;
+  if (a.kind === 'count' && b.kind === 'count') return a.count === b.count;
+  return true;
+}
+
+/**
+ * Computes how many occurrences fit within the forward horizon or fixed count,
+ * bounded by `MAX_RECURRING_COUNT`.
+ */
+export function resolveRuleHorizonCount(
+  startDate: Date,
+  frequency: RecurrenceFrequency,
+  interval: number,
+  limit: RecurrenceLimit,
+  horizonMonths = RECURRING_PROJECTION_MONTHS,
+): number {
+  if (limit.kind === 'count') {
+    const rawCount = limit.count;
+    return Number.isFinite(rawCount) ? Math.min(MAX_RECURRING_COUNT, Math.max(1, Math.trunc(rawCount))) : 1;
+  }
+
+  const safeInterval = normalizeRecurrenceInterval(interval);
+  // infinite: project forward over a calendar horizon of `horizonMonths` months
+  const horizonEndStr = toLocalDateString(addMonthsClamped(startDate, horizonMonths));
+  let count = 0;
+  while (count < MAX_RECURRING_COUNT) {
+    const txDate = advanceRecurringDate(startDate, frequency, safeInterval, count);
+    if (toLocalDateString(txDate) >= horizonEndStr) {
+      break;
+    }
+    count++;
+  }
+  return Math.max(1, count);
+}
+
+/**
+ * Builds the `RecurringInfo` metadata attached to each occurrence of a rule.
+ */
+export function buildRecurringInfo(rule: RecurringRule, iteration: number, total?: number): RecurringInfo {
+  const interval = normalizeRecurrenceInterval(rule.interval);
+  return {
+    ruleId: rule.id,
+    iteration,
+    ...(total !== undefined ? { total } : {}),
+    frequency: rule.frequency,
+    interval,
+  };
+}
 
 /**
  * Generates transaction instances for a recurring rule.
- * For fixed count: generates exactly `rule.limit.count` occurrences.
- * For infinite: generates `horizonMonths` occurrences (default 24) starting from `startDate`.
+ * - `count`: generates exactly `rule.limit.count` occurrences (clamped to `1..MAX_RECURRING_COUNT`).
+ * - `infinite`: generates occurrences falling strictly before `addMonthsClamped(startDate, horizonMonths)`
+ *   (default 24 months, capped at `MAX_RECURRING_COUNT`).
  */
 export function buildRecurringTransactions(
   rule: RecurringRule,
   generateId: (index: number) => string,
   horizonMonths = RECURRING_PROJECTION_MONTHS,
 ): Transaction[] {
-  const rawCount = rule.limit.kind === 'count' ? rule.limit.count : horizonMonths;
-  const count = Number.isFinite(rawCount) ? Math.min(MAX_RECURRING_COUNT, Math.max(1, Math.trunc(rawCount))) : 1;
+  const safeInterval = normalizeRecurrenceInterval(rule.interval);
+  const count = resolveRuleHorizonCount(rule.startDate, rule.frequency, safeInterval, rule.limit, horizonMonths);
+  const total = rule.limit.kind === 'count' ? count : undefined;
   const transactions: Transaction[] = [];
 
   for (let i = 0; i < count; i++) {
-    const txDate = addMonthsClamped(rule.startDate, i);
+    const txDate = advanceRecurringDate(rule.startDate, rule.frequency, safeInterval, i);
 
     // If the rule was canceled on a specific date, skip occurrences on or after that date
     if (rule.canceledAt && txDate.getTime() >= rule.canceledAt.getTime()) {
@@ -72,17 +165,14 @@ export function buildRecurringTransactions(
       currency: rule.currency,
       accountId: rule.accountId,
       paymentMethodId: rule.paymentMethodId,
-      recurring: {
-        ruleId: rule.id,
-        iteration: i + 1,
-        total: rule.limit.kind === 'count' ? count : undefined,
-        frequency: rule.frequency,
-      },
+      recurring: buildRecurringInfo(rule, i + 1, total),
     });
   }
 
   recurringLogger.debug('buildRecurringTransactions generated instances', {
     ruleId: rule.id,
+    frequency: rule.frequency,
+    interval: safeInterval,
     count: transactions.length,
     limitKind: rule.limit.kind,
     canceledAt: rule.canceledAt,
@@ -107,16 +197,32 @@ export function formatRecurringLabel(info: RecurringInfo, defaultLabel = 'Monthl
 
 /**
  * Resolves the rule `startDate` when applying an `'all'` scope edit from an anchor occurrence.
- * Preserves `originalStartDate` if the anchor date was not changed, shifts it by the edited month
- * delta and sets the new day-of-month (clamped to month-end) if changed mid-series, or uses
- * `editedDate` directly when editing the first occurrence.
+ * Preserves `originalStartDate` if the anchor date was not changed, shifts it by the appropriate
+ * calendar delta for the recurrence frequency if changed mid-series, or uses `editedDate` directly
+ * when editing the first occurrence.
  */
-export function resolveAllScopeStartDate(originalStartDate: Date, anchorDate: Date, editedDate: Date): Date {
+export function resolveAllScopeStartDate(
+  originalStartDate: Date,
+  anchorDate: Date,
+  editedDate: Date,
+  frequency: RecurrenceFrequency = 'monthly',
+): Date {
   if (toLocalDateString(anchorDate) === toLocalDateString(originalStartDate)) {
     return editedDate;
   }
   if (toLocalDateString(editedDate) === toLocalDateString(anchorDate)) {
     return originalStartDate;
+  }
+  if (frequency === 'daily' || frequency === 'weekly') {
+    const dayDelta = diffCalendarDays(anchorDate, editedDate);
+    return addDays(originalStartDate, dayDelta);
+  }
+  if (frequency === 'yearly') {
+    const yearDelta = editedDate.getFullYear() - anchorDate.getFullYear();
+    const shiftedYear = originalStartDate.getFullYear() + yearDelta;
+    const targetMonth = editedDate.getMonth();
+    const lastDay = new Date(shiftedYear, targetMonth + 1, 0).getDate();
+    return new Date(shiftedYear, targetMonth, Math.min(editedDate.getDate(), lastDay), 0, 0, 0, 0);
   }
   const monthDelta =
     (editedDate.getFullYear() - anchorDate.getFullYear()) * 12 + (editedDate.getMonth() - anchorDate.getMonth());
@@ -138,6 +244,7 @@ export function resolvePriorOccurrenceOffset(priorRemainingCount: number, anchor
  * Adjusts a fixed-count recurrence limit when splitting a series with `'this-and-future'`.
  * If the user left the original count unchanged, subtracts `priorCount` occurrences so the
  * remaining series completes the original total; otherwise honors the user's explicit limit.
+ * For `'until'` and `'infinite'` limits, returns `draftLimit` unchanged.
  */
 export function resolveThisAndFutureLimit(
   draftLimit: RecurrenceLimit,
@@ -225,11 +332,15 @@ export function planRecurringEdit({
     accountId: fallbackRef.accountId,
     paymentMethodId: fallbackRef.paymentMethodId,
     startDate: fallbackRef.date,
-    frequency: 'monthly',
+    frequency: fallbackRef.recurring?.frequency ?? 'monthly',
+    interval: normalizeRecurrenceInterval(fallbackRef.recurring?.interval),
     limit: draft.limit,
     status: 'active',
     createdAt: today,
   };
+
+  const baseInterval = normalizeRecurrenceInterval(baseRule.interval);
+  const draftInterval = normalizeRecurrenceInterval(draft.interval);
 
   const changed = {
     description: draft.transaction.description !== anchorTx.description,
@@ -240,10 +351,12 @@ export function planRecurringEdit({
     currency: draft.transaction.currency !== anchorTx.currency,
     paymentMethodId: (draft.transaction.paymentMethodId ?? undefined) !== (anchorTx.paymentMethodId ?? undefined),
     date: toLocalDateString(draft.startDate) !== toLocalDateString(anchorTx.date),
-    limit:
-      draft.limit.kind !== baseRule.limit.kind ||
-      (draft.limit.kind === 'count' && baseRule.limit.kind === 'count' && draft.limit.count !== baseRule.limit.count),
+    frequency: draft.frequency !== baseRule.frequency,
+    interval: draftInterval !== baseInterval,
+    limit: !isSameRecurrenceLimit(draft.limit, baseRule.limit),
   };
+
+  const scheduleChanged = changed.date || changed.frequency || changed.interval;
 
   const nextDirection = changed.direction ? draft.transaction.direction : baseRule.direction;
   const mergedTemplate = {
@@ -298,13 +411,18 @@ export function planRecurringEdit({
           : tx.paymentMethodId;
 
     let nextDate = tx.date;
-    if (changed.date) {
-      if (isAnchor) {
+    if (scheduleChanged) {
+      if (isAnchor && !changed.frequency && !changed.interval) {
         nextDate = draft.startDate;
       } else {
-        const expectedOldDate = addMonthsClamped(baseRule.startDate, origIter - 1);
-        if (toLocalDateString(tx.date) === toLocalDateString(expectedOldDate)) {
-          nextDate = addMonthsClamped(targetRule.startDate, newIter - 1);
+        const expectedOldDate = advanceRecurringDate(
+          baseRule.startDate,
+          baseRule.frequency,
+          baseInterval,
+          origIter - 1,
+        );
+        if (isAnchor || toLocalDateString(tx.date) === toLocalDateString(expectedOldDate)) {
+          nextDate = advanceRecurringDate(targetRule.startDate, targetRule.frequency, targetRule.interval, newIter - 1);
         }
       }
     }
@@ -319,12 +437,7 @@ export function planRecurringEdit({
       currency: nextCurrency,
       ...(nextPaymentMethodId ? { paymentMethodId: nextPaymentMethodId } : { paymentMethodId: undefined }),
       date: nextDate,
-      recurring: {
-        ruleId: targetRule.id,
-        iteration: newIter,
-        ...(targetTotal !== undefined ? { total: targetTotal } : {}),
-        frequency: targetRule.frequency,
-      },
+      recurring: buildRecurringInfo(targetRule, newIter, targetTotal),
     };
   }
 
@@ -334,10 +447,12 @@ export function planRecurringEdit({
     baseIterOffset: number,
     shouldExtendTail: boolean,
   ): Transaction[] {
-    const targetHorizon =
-      targetRule.limit.kind === 'count'
-        ? Math.min(MAX_RECURRING_COUNT, Math.max(1, Math.trunc(targetRule.limit.count)))
-        : RECURRING_PROJECTION_MONTHS;
+    const targetHorizon = resolveRuleHorizonCount(
+      targetRule.startDate,
+      targetRule.frequency,
+      targetRule.interval,
+      targetRule.limit,
+    );
     const targetTotal = targetRule.limit.kind === 'count' ? targetHorizon : undefined;
 
     if (targetTxs.length === 0) {
@@ -363,7 +478,7 @@ export function planRecurringEdit({
       for (let newIter = maxExistingNewIter + 1; newIter <= targetHorizon; newIter++) {
         patched.push({
           id: generateId(),
-          date: addMonthsClamped(targetRule.startDate, newIter - 1),
+          date: advanceRecurringDate(targetRule.startDate, targetRule.frequency, targetRule.interval, newIter - 1),
           description: targetRule.description,
           typeId: targetRule.typeId,
           direction: targetRule.direction,
@@ -371,18 +486,15 @@ export function planRecurringEdit({
           currency: targetRule.currency,
           accountId: targetRule.accountId,
           ...(targetRule.paymentMethodId ? { paymentMethodId: targetRule.paymentMethodId } : {}),
-          recurring: {
-            ruleId: targetRule.id,
-            iteration: newIter,
-            ...(targetTotal !== undefined ? { total: targetTotal } : {}),
-            frequency: targetRule.frequency,
-          },
+          recurring: buildRecurringInfo(targetRule, newIter, targetTotal),
         });
       }
     }
 
     return patched;
   }
+
+  const shouldExtendAll = changed.limit || changed.frequency || changed.interval;
 
   if (scope === 'this-and-future') {
     const isRuleAnchor = anchorTx.id.startsWith('__rule_');
@@ -394,13 +506,29 @@ export function planRecurringEdit({
     const futureTxs = sortedRuleTxs.filter(t => toLocalDateString(t.date) >= anchorDateStr);
     const priorSlotOffset = resolvePriorOccurrenceOffset(priorTxs.length, splitAnchor?.recurring?.iteration);
     const nextLimit = resolveThisAndFutureLimit(draft.limit, originalRule, priorSlotOffset);
-    const nextStartDate = changed.date
-      ? isRuleAnchor && priorSlotOffset > 0 && toLocalDateString(draft.startDate) < anchorDateStr
-        ? addMonthsClamped(draft.startDate, priorSlotOffset)
-        : draft.startDate
-      : priorSlotOffset > 0
-        ? addMonthsClamped(baseRule.startDate, priorSlotOffset)
-        : baseRule.startDate;
+    let nextStartDate: Date;
+    if (changed.date) {
+      if (isRuleAnchor && priorSlotOffset > 0 && toLocalDateString(draft.startDate) < anchorDateStr) {
+        if (changed.frequency || changed.interval) {
+          let step = 0;
+          let candidate = draft.startDate;
+          while (step < MAX_RECURRING_COUNT && toLocalDateString(candidate) < anchorDateStr) {
+            step++;
+            candidate = advanceRecurringDate(draft.startDate, draft.frequency, draftInterval, step);
+          }
+          nextStartDate = candidate;
+        } else {
+          nextStartDate = advanceRecurringDate(draft.startDate, draft.frequency, draftInterval, priorSlotOffset);
+        }
+      } else {
+        nextStartDate = draft.startDate;
+      }
+    } else {
+      nextStartDate =
+        priorSlotOffset > 0
+          ? advanceRecurringDate(baseRule.startDate, baseRule.frequency, baseInterval, priorSlotOffset)
+          : baseRule.startDate;
+    }
 
     if (priorTxs.length > 0) {
       const canceledOldRule: RecurringRule = {
@@ -413,6 +541,7 @@ export function planRecurringEdit({
         id: generateRuleId(),
         startDate: nextStartDate,
         frequency: draft.frequency,
+        interval: draftInterval,
         limit: nextLimit,
         status: 'active',
         createdAt: today,
@@ -424,7 +553,7 @@ export function planRecurringEdit({
           futureTxs,
           newRule,
           priorSlotOffset,
-          changed.limit || newRule.limit.kind === 'infinite',
+          shouldExtendAll || newRule.limit.kind === 'infinite',
         ),
       };
     }
@@ -434,6 +563,7 @@ export function planRecurringEdit({
       id: ruleId,
       startDate: nextStartDate,
       frequency: draft.frequency,
+      interval: draftInterval,
       limit: nextLimit,
       status: 'active',
       createdAt: baseRule.createdAt,
@@ -445,7 +575,7 @@ export function planRecurringEdit({
         sortedRuleTxs,
         updatedRule,
         priorSlotOffset,
-        changed.limit || updatedRule.limit.kind === 'infinite',
+        shouldExtendAll || updatedRule.limit.kind === 'infinite',
       ),
     };
   }
@@ -455,7 +585,7 @@ export function planRecurringEdit({
   const leadingGapCount = earliestTx ? Math.max(0, (earliestTx.recurring?.iteration ?? 1) - 1) : 0;
   const baseStartDate = leadingGapCount > 0 && earliestTx ? earliestTx.date : baseRule.startDate;
   const resolvedStartDate = changed.date
-    ? resolveAllScopeStartDate(baseStartDate, anchorTx.date, draft.startDate)
+    ? resolveAllScopeStartDate(baseStartDate, anchorTx.date, draft.startDate, draft.frequency)
     : baseStartDate;
   const resolvedLimit = resolveThisAndFutureLimit(draft.limit, originalRule, leadingGapCount);
 
@@ -464,6 +594,7 @@ export function planRecurringEdit({
     id: ruleId,
     startDate: resolvedStartDate,
     frequency: draft.frequency,
+    interval: draftInterval,
     limit: resolvedLimit,
     status: 'active',
     createdAt: baseRule.createdAt,
@@ -471,6 +602,6 @@ export function planRecurringEdit({
   return {
     upsertRules: [updatedRule],
     deleteTransactionIds: sortedRuleTxs.map(t => t.id),
-    upsertTransactions: patchTargetSeries(sortedRuleTxs, updatedRule, leadingGapCount, changed.limit),
+    upsertTransactions: patchTargetSeries(sortedRuleTxs, updatedRule, leadingGapCount, shouldExtendAll),
   };
 }

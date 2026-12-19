@@ -131,7 +131,7 @@ test.describe('Flow 5: Recurring Subscriptions & Cancellation Cutoff', () => {
     await expect(
       editRuleDialog.getByText(/apply changes from now on \(preserving past occurrences\)/i),
     ).toBeVisible();
-    await expect(editRuleDialog.getByRole('switch', { name: /repeat monthly/i })).toBeDisabled();
+    await expect(editRuleDialog.getByRole('switch', { name: /^repeat$/i })).toBeDisabled();
 
     // Clicking Cancel returns to the Recurring Rules dialog
     await editRuleDialog.getByRole('button', { name: /^cancel$/i }).click();

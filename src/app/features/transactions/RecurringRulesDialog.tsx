@@ -19,6 +19,7 @@ import { useSettings } from '@/state/SettingsContext';
 import { useNotify } from '@/state/NotificationsContext';
 import { useI18n } from '@/i18n';
 import type { RecurringRule } from '@/data/recurring';
+import { formatRecurringCadence, formatRecurringPerUnit } from '@/components/shared/recurringLabels';
 
 export type RecurringRulesDialogProps = {
   open: boolean;
@@ -82,6 +83,9 @@ export function RecurringRulesDialog({
                   ? t('transactions.ruleCountLimit', { count: String(rule.limit.count) })
                   : t('transactions.ongoing')}
               </span>
+              <span className="text-[10px] font-medium px-2 py-0.5 rounded-full border border-border/80 bg-foreground/5 text-muted-foreground">
+                {formatRecurringCadence(t, rule.frequency, rule.interval)}
+              </span>
             </div>
 
             <div className="flex items-center gap-x-2 gap-y-1 flex-wrap text-xs text-muted-foreground">
@@ -114,7 +118,9 @@ export function RecurringRulesDialog({
               {isIncome ? '+' : '−'}
               {formatCents(rule.value, ruleCurrency)}
             </div>
-            <div className="text-[11px] text-muted-foreground">{t('transactions.valuePerMonth')}</div>
+            <div className="text-[11px] text-muted-foreground">
+              {formatRecurringPerUnit(t, rule.frequency, rule.interval)}
+            </div>
           </div>
         </div>
 

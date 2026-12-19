@@ -195,6 +195,7 @@ describe('SqliteFinanceRepository Integration', () => {
         startDate: parseLocalDate('2026-01-15'),
         value: 1500,
         frequency: 'monthly',
+        interval: 1,
         limit: { kind: 'count', count: 3 },
         transaction: {
           description: 'Gym',
@@ -215,6 +216,7 @@ describe('SqliteFinanceRepository Integration', () => {
           startDate: series[1].date,
           value: 1800,
           frequency: 'monthly',
+          interval: 1,
           limit: { kind: 'count', count: 3 },
           transaction: {
             description: 'Gym Plus',
@@ -240,6 +242,7 @@ describe('SqliteFinanceRepository Integration', () => {
         startDate: parseLocalDate('2026-02-10'),
         value: 1000,
         frequency: 'monthly',
+        interval: 1,
         limit: { kind: 'count', count: 3 },
         transaction: {
           description: 'Music',
@@ -260,6 +263,7 @@ describe('SqliteFinanceRepository Integration', () => {
           startDate: parseLocalDate('2026-02-12'),
           value: 1200,
           frequency: 'monthly',
+          interval: 1,
           limit: { kind: 'count', count: 3 },
           transaction: {
             description: 'Music HiFi',
@@ -277,6 +281,35 @@ describe('SqliteFinanceRepository Integration', () => {
       const updatedRule = updated.recurringRules.find(r => r.id === rule.id)!;
       expect(updatedRule.status).toBe('active');
       expect(updatedRule.startDate).toEqual(parseLocalDate('2026-02-12'));
+    });
+
+    it('persists non-monthly frequency and interval on rules and loaded transactions', async () => {
+      const created = await dbCtx.repo.saveTransactionDraft({
+        kind: 'recurring',
+        startDate: parseLocalDate('2026-03-01'),
+        value: 4500,
+        frequency: 'weekly',
+        interval: 2,
+        limit: { kind: 'count', count: 3 },
+        transaction: {
+          description: 'Biweekly Cleaning',
+          typeId: 'food-dining',
+          direction: 'expense',
+          currency: 'USD',
+          accountId: 'boa',
+        },
+      });
+
+      const rule = created.recurringRules.find(r => r.description === 'Biweekly Cleaning')!;
+      expect(rule.frequency).toBe('weekly');
+      expect(rule.interval).toBe(2);
+
+      const txs = created.transactions.filter(t => t.recurring?.ruleId === rule.id);
+      expect(txs).toHaveLength(3);
+      expect(txs[0].recurring).toMatchObject({
+        frequency: 'weekly',
+        interval: 2,
+      });
     });
   });
 });

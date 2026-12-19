@@ -5,6 +5,7 @@ import {
   type RecurringRule,
   type RecurringScope,
   buildRecurringTransactions,
+  normalizeRecurrenceInterval,
   planRecurringEdit,
 } from '@/data/recurring';
 import { PRODUCTION_DEFAULT_SETTINGS } from '@/data/defaults';
@@ -244,6 +245,7 @@ export class InMemoryFinanceRepository implements FinanceRepository {
           paymentMethodId: draft.transaction.paymentMethodId,
           startDate: draft.startDate,
           frequency: draft.frequency,
+          interval: normalizeRecurrenceInterval(draft.interval),
           limit: draft.limit,
           status: 'active',
           createdAt: originalRule?.createdAt ?? getToday(),
