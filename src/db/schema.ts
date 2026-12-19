@@ -157,8 +157,9 @@ export const recurringRules = sqliteTable(
       .notNull()
       .default('monthly'),
     interval: integer('interval').notNull().default(1),
-    limitKind: text('limit_kind', { enum: ['infinite', 'count'] }).notNull(),
+    limitKind: text('limit_kind', { enum: ['infinite', 'count', 'until'] }).notNull(),
     limitCount: integer('limit_count'),
+    limitUntil: text('limit_until'), // YYYY-MM-DD when limit_kind = 'until'
     status: text('status', { enum: ['active', 'canceled'] }).notNull(),
     createdAt: text('created_at').notNull(), // YYYY-MM-DD
     canceledAt: text('canceled_at'), // YYYY-MM-DD

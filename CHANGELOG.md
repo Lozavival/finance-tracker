@@ -9,6 +9,7 @@ All notable user-facing changes to this project will be documented in this file.
 - **Recurring Transaction Edit Scopes**: Choose between *only this*, *this and future*, or *all* occurrences when editing a recurring transaction. Bulk edits are undoable and preserve prior per-occurrence overrides and deleted gaps.
 - **Edit Active Recurring Rules**: Edit active rules directly from the Recurring Rules dialog with *this and future* or *all* scope options, returning cleanly to the rules list afterward.
 - **Multi-Frequency Recurring Rules**: Support daily, weekly, monthly, and yearly cadences with custom intervals (`1–99`), projected over a 24-month horizon (up to 732 occurrences).
+- **Recurring Rule End Date**: Stop recurring rules on an inclusive chosen end date (`On date`), with validation requiring the end date to be on or after the start date and clean cancellation if a *this and future* edit moves past it.
 
 ### Changed
 

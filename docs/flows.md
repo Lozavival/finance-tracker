@@ -114,9 +114,9 @@ This document describes the operational user journeys of the Finance Tracker app
 
 1. User navigates to `/transactions` and clicks "Recurring Rules".
 2. The recurring rules dialog opens displaying all configured recurring rules; user clicks "New rule".
-3. Transaction form opens in recurring mode; user enters description, amount per occurrence, category, account, optional payment method (for expenses, defaulting to the account's primary method or "None"), start date, recurrence cadence (interval and daily, weekly, monthly, or yearly unit), and duration (ongoing or fixed number of occurrences).
-4. If required fields are missing, amount is non-positive, or interval/count is out of range, validation highlights invalid fields → **END**.
-5. User submits the rule (or cancels/closes without saving, which returns to the Recurring Rules dialog); projected occurrences are generated up to the 24-month horizon or fixed count, linking each instance to the rule, and the Recurring Rules dialog reopens.
+3. Transaction form opens in recurring mode; user enters description, amount per occurrence, category, account, optional payment method (for expenses, defaulting to the account's primary method or "None"), start date, recurrence cadence (interval and daily, weekly, monthly, or yearly unit), and duration (ongoing, on an end date, or after a fixed number of occurrences).
+4. If required fields are missing, amount is non-positive, interval/count is out of range, or end date precedes start date, validation highlights invalid fields → **END**.
+5. User submits the rule (or cancels/closes without saving, which returns to the Recurring Rules dialog); projected occurrences are generated up to the 24-month horizon, inclusive end date, or fixed count, linking each instance to the rule, and the Recurring Rules dialog reopens.
 6. The recurring rule and projected occurrences are persisted to database.
 7. Future occurrences populate future monthly transaction tables and integrate into the balance forecasting engine.
 8. The new rule appears as active in the Recurring Rules dialog.

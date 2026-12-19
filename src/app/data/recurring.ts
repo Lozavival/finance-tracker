@@ -17,7 +17,7 @@ export type RecurrenceFrequency = (typeof RECURRENCE_FREQUENCIES)[number];
 export const RECURRING_SCOPES = ['only-this', 'this-and-future', 'all'] as const;
 export type RecurringScope = (typeof RECURRING_SCOPES)[number];
 
-export type RecurrenceLimit = { kind: 'infinite' } | { kind: 'count'; count: number };
+export type RecurrenceLimit = { kind: 'infinite' } | { kind: 'count'; count: number } | { kind: 'until'; until: Date };
 
 export type RecurringRule = {
   id: string;
@@ -40,9 +40,10 @@ export type RecurringRule = {
 export type RecurringInfo = {
   ruleId: string;
   iteration: number; // 1-based index (1, 2, 3...)
-  total?: number; // total count if fixed count; undefined if infinite
+  total?: number; // total count if fixed count; undefined if infinite or until
   frequency: RecurrenceFrequency;
   interval?: number; // defaults to 1 if omitted
+  until?: Date; // inclusive end date when limit.kind === 'until'
 };
 
 export function normalizeRecurrenceInterval(interval?: number): number {
@@ -84,11 +85,12 @@ export function advanceRecurringDate(
 export function isSameRecurrenceLimit(a: RecurrenceLimit, b: RecurrenceLimit): boolean {
   if (a.kind !== b.kind) return false;
   if (a.kind === 'count' && b.kind === 'count') return a.count === b.count;
+  if (a.kind === 'until' && b.kind === 'until') return toLocalDateString(a.until) === toLocalDateString(b.until);
   return true;
 }
 
 /**
- * Computes how many occurrences fit within the forward horizon or fixed count,
+ * Computes how many occurrences fit within the forward horizon or inclusive `until` date,
  * bounded by `MAX_RECURRING_COUNT`.
  */
 export function resolveRuleHorizonCount(
@@ -104,6 +106,19 @@ export function resolveRuleHorizonCount(
   }
 
   const safeInterval = normalizeRecurrenceInterval(interval);
+  if (limit.kind === 'until') {
+    const untilDateStr = toLocalDateString(limit.until);
+    let count = 0;
+    while (count < MAX_RECURRING_COUNT) {
+      const txDate = advanceRecurringDate(startDate, frequency, safeInterval, count);
+      if (toLocalDateString(txDate) > untilDateStr) {
+        break;
+      }
+      count++;
+    }
+    return count;
+  }
+
   // infinite: project forward over a calendar horizon of `horizonMonths` months
   const horizonEndStr = toLocalDateString(addMonthsClamped(startDate, horizonMonths));
   let count = 0;
@@ -128,12 +143,14 @@ export function buildRecurringInfo(rule: RecurringRule, iteration: number, total
     ...(total !== undefined ? { total } : {}),
     frequency: rule.frequency,
     interval,
+    ...(rule.limit.kind === 'until' ? { until: rule.limit.until } : {}),
   };
 }
 
 /**
  * Generates transaction instances for a recurring rule.
  * - `count`: generates exactly `rule.limit.count` occurrences (clamped to `1..MAX_RECURRING_COUNT`).
+ * - `until`: generates all occurrences on or before `rule.limit.until` (inclusive, capped at `MAX_RECURRING_COUNT`).
  * - `infinite`: generates occurrences falling strictly before `addMonthsClamped(startDate, horizonMonths)`
  *   (default 24 months, capped at `MAX_RECURRING_COUNT`).
  */
@@ -530,12 +547,22 @@ export function planRecurringEdit({
           : baseRule.startDate;
     }
 
+    const isUntilBeforeNextStart =
+      nextLimit.kind === 'until' && toLocalDateString(nextLimit.until) < toLocalDateString(nextStartDate);
+
     if (priorTxs.length > 0) {
       const canceledOldRule: RecurringRule = {
         ...baseRule,
         status: 'canceled',
         canceledAt: cutoffDate,
       };
+      if (isUntilBeforeNextStart) {
+        return {
+          upsertRules: [canceledOldRule],
+          deleteTransactionIds: futureTxs.map(t => t.id),
+          upsertTransactions: [],
+        };
+      }
       const newRule: RecurringRule = {
         ...mergedTemplate,
         id: generateRuleId(),
@@ -555,6 +582,25 @@ export function planRecurringEdit({
           priorSlotOffset,
           shouldExtendAll || newRule.limit.kind === 'infinite',
         ),
+      };
+    }
+
+    if (isUntilBeforeNextStart) {
+      const canceledRule: RecurringRule = {
+        ...mergedTemplate,
+        id: ruleId,
+        startDate: nextStartDate,
+        frequency: draft.frequency,
+        interval: draftInterval,
+        limit: nextLimit,
+        status: 'canceled',
+        createdAt: baseRule.createdAt,
+        canceledAt: cutoffDate,
+      };
+      return {
+        upsertRules: [canceledRule],
+        deleteTransactionIds: sortedRuleTxs.map(t => t.id),
+        upsertTransactions: [],
       };
     }
 

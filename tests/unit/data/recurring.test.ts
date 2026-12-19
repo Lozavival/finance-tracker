@@ -636,9 +636,57 @@ describe('Recurring Rules Engine', () => {
       ]);
       expect(plan.upsertTransactions[0].recurring).toMatchObject({ frequency: 'weekly', interval: 2 });
     });
+
+    it('keeps until date fixed when splitting via this-and-future', () => {
+      const untilDate = parseLocalDate('2026-06-30');
+      const untilRule: RecurringRule = {
+        ...baseRule,
+        startDate: parseLocalDate('2026-01-15'),
+        frequency: 'monthly',
+        interval: 1,
+        limit: { kind: 'until', until: untilDate },
+      };
+      const series = buildRecurringTransactions(untilRule, i => `tx-until-${i}`);
+      expect(series).toHaveLength(6);
+
+      const plan = planRecurringEdit({
+        draft: {
+          kind: 'recurring',
+          startDate: parseLocalDate('2026-04-15'),
+          value: 2500,
+          frequency: 'monthly',
+          interval: 1,
+          limit: { kind: 'until', until: untilDate },
+          transaction: {
+            description: untilRule.description,
+            direction: untilRule.direction,
+            typeId: untilRule.typeId,
+            accountId: untilRule.accountId,
+            currency: untilRule.currency,
+            paymentMethodId: untilRule.paymentMethodId,
+          },
+        },
+        ruleId: untilRule.id,
+        scope: 'this-and-future',
+        anchorTx: series[3],
+        originalRule: untilRule,
+        ruleTransactions: series,
+        today: parseLocalDate('2026-04-01'),
+        generateId: () => 'new-tx',
+        generateRuleId: () => 'rule-until-split',
+      });
+
+      expect(plan.upsertRules[1].limit).toEqual({ kind: 'until', until: untilDate });
+      expect(plan.upsertTransactions.map(t => toLocalDateString(t.date))).toEqual([
+        '2026-04-15',
+        '2026-05-15',
+        '2026-06-15',
+      ]);
+      expect(plan.upsertTransactions.every(t => t.value === 2500)).toBe(true);
+    });
   });
 
-  describe('multi-frequency rules', () => {
+  describe('multi-frequency & until limits', () => {
     it('advances daily, weekly, monthly, and yearly dates with leap-day clamping', () => {
       expect(toLocalDateString(advanceRecurringDate(parseLocalDate('2026-01-10'), 'daily', 3, 2))).toBe('2026-01-16');
       expect(toLocalDateString(advanceRecurringDate(parseLocalDate('2026-01-10'), 'weekly', 2, 3))).toBe('2026-02-21');
@@ -661,6 +709,34 @@ describe('Recurring Rules Engine', () => {
 
       const yearly = buildRecurringTransactions({ ...baseRule, frequency: 'yearly', interval: 1 }, i => `y-${i}`);
       expect(yearly).toHaveLength(2);
+    });
+
+    it('handles inclusive until end dates across frequencies', () => {
+      const exactUntil = buildRecurringTransactions(
+        {
+          ...baseRule,
+          startDate: parseLocalDate('2026-01-01'),
+          frequency: 'weekly',
+          interval: 2,
+          limit: { kind: 'until', until: parseLocalDate('2026-01-29') },
+        },
+        i => `u-${i}`,
+      );
+      expect(exactUntil.map(t => toLocalDateString(t.date))).toEqual(['2026-01-01', '2026-01-15', '2026-01-29']);
+      expect(exactUntil[0].recurring?.total).toBeUndefined();
+      expect(exactUntil[0].recurring?.until).toEqual(parseLocalDate('2026-01-29'));
+
+      const singleDay = buildRecurringTransactions(
+        {
+          ...baseRule,
+          startDate: parseLocalDate('2026-01-01'),
+          frequency: 'daily',
+          interval: 1,
+          limit: { kind: 'until', until: parseLocalDate('2026-01-01') },
+        },
+        i => `sd-${i}`,
+      );
+      expect(singleDay).toHaveLength(1);
     });
 
     it('shifts startDate accurately for daily, weekly, and yearly all-scope edits', () => {
@@ -729,6 +805,47 @@ describe('Recurring Rules Engine', () => {
         '2026-02-07',
         '2026-02-21',
       ]);
+    });
+
+    it('cancels without spawning an empty active rule when this-and-future until precedes nextStartDate', () => {
+      const untilRule: RecurringRule = {
+        ...baseRule,
+        startDate: parseLocalDate('2026-01-01'),
+        frequency: 'monthly',
+        interval: 1,
+        limit: { kind: 'until', until: parseLocalDate('2026-06-30') },
+      };
+      const series = buildRecurringTransactions(untilRule, i => `tx-exp-${i}`);
+      const ruleAnchor: Transaction = { ...series[0], id: `__rule_${untilRule.id}__` };
+      const plan = planRecurringEdit({
+        draft: {
+          kind: 'recurring',
+          startDate: parseLocalDate('2026-01-01'),
+          value: untilRule.value,
+          frequency: 'monthly',
+          interval: 1,
+          limit: { kind: 'until', until: parseLocalDate('2026-03-20') },
+          transaction: {
+            description: untilRule.description,
+            direction: untilRule.direction,
+            typeId: untilRule.typeId,
+            accountId: untilRule.accountId,
+            currency: untilRule.currency,
+            paymentMethodId: untilRule.paymentMethodId,
+          },
+        },
+        ruleId: untilRule.id,
+        scope: 'this-and-future',
+        anchorTx: ruleAnchor,
+        originalRule: untilRule,
+        ruleTransactions: series,
+        today: parseLocalDate('2026-03-15'),
+        generateId: () => 'unused',
+      });
+
+      expect(plan.upsertRules).toHaveLength(1);
+      expect(plan.upsertRules[0]).toMatchObject({ id: untilRule.id, status: 'canceled' });
+      expect(plan.upsertTransactions).toHaveLength(0);
     });
 
     it('advances rule-anchor startDate to >= anchorDate when cadence changes on this-and-future', () => {

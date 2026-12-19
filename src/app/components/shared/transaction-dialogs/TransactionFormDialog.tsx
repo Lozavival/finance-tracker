@@ -32,7 +32,9 @@ import {
   DEFAULT_RECURRENCE_INTERVAL,
   MAX_RECURRENCE_INTERVAL,
   MAX_RECURRING_COUNT,
+  advanceRecurringDate,
   type RecurrenceFrequency,
+  type RecurrenceLimit,
   type RecurringScope,
 } from '@/data/recurring';
 import { type TransactionDraft, type EditingTarget } from '@/data/transactions';
@@ -45,7 +47,7 @@ import { CategoryChip } from '@/components/shared/CategoryChip';
 import { InlineAlert } from '@/components/shared/InlineAlert';
 import { getIcon } from '@/data/icons';
 import { TRANSFER_TYPE_ID, getAccountCurrencies } from '@/data/settings';
-import { formatFull, getToday } from '@/data/dates';
+import { formatFull, getToday, toLocalDateString } from '@/data/dates';
 import { normalizeCalendarDate } from '@/data/dateInput';
 import { convertAmount, centsToDollars, dollarsToCents, parseDecimalInput } from '@/data/currency';
 import { type SupportedCurrency } from '@/i18n/types';
@@ -77,7 +79,8 @@ type FormErrors = Partial<
     | 'type'
     | 'installments'
     | 'recurringCount'
-    | 'recurringInterval',
+    | 'recurringInterval'
+    | 'recurringUntil',
     string
   >
 >;
@@ -109,8 +112,9 @@ export function TransactionFormDialog({
   const [isRecurring, setIsRecurring] = useState(false);
   const [recurringFrequency, setRecurringFrequency] = useState<RecurrenceFrequency>('monthly');
   const [recurringInterval, setRecurringInterval] = useState<number | ''>(DEFAULT_RECURRENCE_INTERVAL);
-  const [recurringLimitKind, setRecurringLimitKind] = useState<'infinite' | 'count'>('infinite');
+  const [recurringLimitKind, setRecurringLimitKind] = useState<RecurrenceLimit['kind']>('infinite');
   const [recurringCount, setRecurringCount] = useState<number | ''>(3);
+  const [recurringUntil, setRecurringUntil] = useState<Date | undefined>(undefined);
 
   // Convert confirmation when disabling recurrence on editing
   const [showConvertConfirm, setShowConvertConfirm] = useState(false);
@@ -130,6 +134,11 @@ export function TransactionFormDialog({
   const [dateInputState, setDateInputState] = useState<DateFieldValidationState>({
     isValid: Boolean(defaultDate),
     status: defaultDate ? 'valid' : 'empty',
+    error: null,
+  });
+  const [untilDateInputState, setUntilDateInputState] = useState<DateFieldValidationState>({
+    isValid: false,
+    status: 'empty',
     error: null,
   });
 
@@ -258,6 +267,8 @@ export function TransactionFormDialog({
       setRecurringInterval(DEFAULT_RECURRENCE_INTERVAL);
       setRecurringLimitKind('infinite');
       setRecurringCount(3);
+      setRecurringUntil(undefined);
+      setUntilDateInputState({ isValid: false, status: 'empty', error: null });
       setFromAccountId(firstAcc);
       setFromCurrency(getAccountCurrencies(findAccount(firstAcc))[0] || 'USD');
       setToAccountId(secondAcc);
@@ -291,6 +302,8 @@ export function TransactionFormDialog({
       setRecurringInterval(DEFAULT_RECURRENCE_INTERVAL);
       setRecurringLimitKind('infinite');
       setRecurringCount(3);
+      setRecurringUntil(undefined);
+      setUntilDateInputState({ isValid: false, status: 'empty', error: null });
     } else if (editing.kind === 'installments') {
       const first = editing.series[0];
       if (!first) return;
@@ -310,6 +323,8 @@ export function TransactionFormDialog({
       setRecurringInterval(DEFAULT_RECURRENCE_INTERVAL);
       setRecurringLimitKind('infinite');
       setRecurringCount(3);
+      setRecurringUntil(undefined);
+      setUntilDateInputState({ isValid: false, status: 'empty', error: null });
       setFromAccountId(firstAcc);
       setFromCurrency(getAccountCurrencies(findAccount(firstAcc))[0] || 'USD');
       setToAccountId(secondAcc);
@@ -338,9 +353,18 @@ export function TransactionFormDialog({
       if (recurringMeta?.total) {
         setRecurringLimitKind('count');
         setRecurringCount(recurringMeta.total);
+        setRecurringUntil(undefined);
+        setUntilDateInputState({ isValid: false, status: 'empty', error: null });
+      } else if (recurringMeta?.until) {
+        setRecurringLimitKind('until');
+        setRecurringUntil(recurringMeta.until);
+        setRecurringCount(3);
+        setUntilDateInputState({ isValid: true, status: 'valid', error: null });
       } else {
         setRecurringLimitKind('infinite');
         setRecurringCount(3);
+        setRecurringUntil(undefined);
+        setUntilDateInputState({ isValid: false, status: 'empty', error: null });
       }
       setFromAccountId(firstAcc);
       setFromCurrency(getAccountCurrencies(findAccount(firstAcc))[0] || 'USD');
@@ -368,9 +392,18 @@ export function TransactionFormDialog({
       if (tx.recurring?.total) {
         setRecurringLimitKind('count');
         setRecurringCount(tx.recurring.total);
+        setRecurringUntil(undefined);
+        setUntilDateInputState({ isValid: false, status: 'empty', error: null });
+      } else if (tx.recurring?.until) {
+        setRecurringLimitKind('until');
+        setRecurringUntil(tx.recurring.until);
+        setRecurringCount(3);
+        setUntilDateInputState({ isValid: true, status: 'valid', error: null });
       } else {
         setRecurringLimitKind('infinite');
         setRecurringCount(3);
+        setRecurringUntil(undefined);
+        setUntilDateInputState({ isValid: false, status: 'empty', error: null });
       }
       setFromAccountId(firstAcc);
       setFromCurrency(getAccountCurrencies(findAccount(firstAcc))[0] || 'USD');
@@ -498,6 +531,21 @@ export function TransactionFormDialog({
     if (mode !== 'transfer' && isRecurring && recurringLimitKind === 'count' && !isRecurringCountValid) {
       nextErrors.recurringCount = t('transactions.errors.invalidRecurringCount', { max: MAX_RECURRING_COUNT });
     }
+    if (mode !== 'transfer' && isRecurring && recurringLimitKind === 'until') {
+      if (!recurringUntil) {
+        if (!untilDateInputState.error) {
+          nextErrors.recurringUntil = t('transactions.errors.chooseRecurringUntil');
+        }
+      } else if (untilDateInputState.error) {
+        // DateField already displays the active inline error alert (e.g., invalid date or dateUnavailable)
+      } else if (untilDateInputState.status === 'empty') {
+        nextErrors.recurringUntil = t('transactions.errors.chooseRecurringUntil');
+      } else if (untilDateInputState.status === 'incomplete') {
+        nextErrors.recurringUntil = t('datePicker.invalidFormat', { format: t('datePicker.formatPattern') });
+      } else if (date && toLocalDateString(recurringUntil) < toLocalDateString(date)) {
+        nextErrors.recurringUntil = t('transactions.errors.recurringUntilBeforeStart');
+      }
+    }
     if (
       effectiveInstallments > 1 &&
       Number.isFinite(normalizedValue) &&
@@ -537,7 +585,10 @@ export function TransactionFormDialog({
       }
     }
 
-    const hasDateBlockingError = !date || !dateInputState.isValid;
+    const hasDateBlockingError =
+      !date ||
+      !dateInputState.isValid ||
+      (mode !== 'transfer' && isRecurring && recurringLimitKind === 'until' && !untilDateInputState.isValid);
 
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0 || hasDateBlockingError) {
@@ -586,7 +637,9 @@ export function TransactionFormDialog({
         limit:
           recurringLimitKind === 'count'
             ? { kind: 'count', count: Math.max(1, Number(recurringCount) || 1) }
-            : { kind: 'infinite' },
+            : recurringLimitKind === 'until' && recurringUntil
+              ? { kind: 'until', until: recurringUntil }
+              : { kind: 'infinite' },
       };
     } else if (effectiveInstallments > 1) {
       draft = {
@@ -869,8 +922,13 @@ export function TransactionFormDialog({
                             setErrors(prev => (prev.installments ? { ...prev, installments: undefined } : prev));
                           } else {
                             setErrors(prev =>
-                              prev.recurringCount || prev.recurringInterval
-                                ? { ...prev, recurringCount: undefined, recurringInterval: undefined }
+                              prev.recurringCount || prev.recurringInterval || prev.recurringUntil
+                                ? {
+                                    ...prev,
+                                    recurringCount: undefined,
+                                    recurringInterval: undefined,
+                                    recurringUntil: undefined,
+                                  }
                                 : prev,
                             );
                           }
@@ -887,17 +945,40 @@ export function TransactionFormDialog({
                         limitKind={recurringLimitKind}
                         onLimitKindChange={kind => {
                           setRecurringLimitKind(kind);
-                          if (kind === 'infinite') {
-                            setErrors(prev => (prev.recurringCount ? { ...prev, recurringCount: undefined } : prev));
-                          }
+                          setErrors(prev =>
+                            prev.recurringCount || prev.recurringUntil
+                              ? { ...prev, recurringCount: undefined, recurringUntil: undefined }
+                              : prev,
+                          );
                         }}
                         count={recurringCount}
                         onCountChange={val => {
                           setRecurringCount(val);
                           setErrors(prev => (prev.recurringCount ? { ...prev, recurringCount: undefined } : prev));
                         }}
+                        untilDate={recurringUntil}
+                        onUntilDateChange={nextDate => {
+                          setRecurringUntil(nextDate);
+                          setErrors(prev => (prev.recurringUntil ? { ...prev, recurringUntil: undefined } : prev));
+                        }}
+                        onUntilValidationChange={setUntilDateInputState}
+                        minUntilDate={date}
                         intervalError={errors.recurringInterval}
                         countError={errors.recurringCount}
+                        untilError={errors.recurringUntil}
+                        untilHint={
+                          isRecurring &&
+                          recurringLimitKind === 'until' &&
+                          date &&
+                          recurringUntil &&
+                          typeof recurringInterval === 'number' &&
+                          recurringInterval >= 1 &&
+                          toLocalDateString(
+                            advanceRecurringDate(date, recurringFrequency, recurringInterval, MAX_RECURRING_COUNT),
+                          ) <= toLocalDateString(recurringUntil)
+                            ? t('transactions.untilTruncatedHint', { max: MAX_RECURRING_COUNT })
+                            : undefined
+                        }
                         disabled={isEditingRule}
                       />
                     )}

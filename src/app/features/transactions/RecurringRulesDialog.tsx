@@ -74,14 +74,16 @@ export function RecurringRulesDialog({
               <span className="font-semibold text-sm text-foreground truncate">{rule.description}</span>
               <span
                 className={`text-[10px] font-medium px-2 py-0.5 rounded-full border ${
-                  rule.limit.kind === 'count'
+                  rule.limit.kind === 'count' || rule.limit.kind === 'until'
                     ? 'bg-theme-orange/10 text-theme-orange border-theme-orange/25'
                     : 'bg-theme-cyan/10 text-theme-cyan border-theme-cyan/25'
                 }`}
               >
                 {rule.limit.kind === 'count'
                   ? t('transactions.ruleCountLimit', { count: String(rule.limit.count) })
-                  : t('transactions.ongoing')}
+                  : rule.limit.kind === 'until'
+                    ? t('transactions.ruleUntilLimit', { date: formatDate(rule.limit.until) })
+                    : t('transactions.ongoing')}
               </span>
               <span className="text-[10px] font-medium px-2 py-0.5 rounded-full border border-border/80 bg-foreground/5 text-muted-foreground">
                 {formatRecurringCadence(t, rule.frequency, rule.interval)}

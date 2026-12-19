@@ -115,6 +115,7 @@ CREATE TABLE IF NOT EXISTS recurring_rules (
   interval INTEGER NOT NULL DEFAULT 1,
   limit_kind TEXT NOT NULL,
   limit_count INTEGER,
+  limit_until TEXT,
   status TEXT NOT NULL,
   created_at TEXT NOT NULL,
   canceled_at TEXT
@@ -245,6 +246,10 @@ export function createDatabaseConnection(dbPath?: string, logger?: ServerLogger,
     if (!recurringRuleColNames.has('interval')) {
       sqlite.exec('ALTER TABLE recurring_rules ADD COLUMN interval INTEGER NOT NULL DEFAULT 1;');
       dbLogger?.info('Migrated recurring_rules: added interval column');
+    }
+    if (!recurringRuleColNames.has('limit_until')) {
+      sqlite.exec('ALTER TABLE recurring_rules ADD COLUMN limit_until TEXT;');
+      dbLogger?.info('Migrated recurring_rules: added limit_until column');
     }
   })();
 

@@ -107,6 +107,7 @@ function mapRowToRecurringMeta(
     iteration,
     frequency: meta?.frequency ?? ('monthly' as const),
     interval: normalizeRecurrenceInterval(meta?.interval),
+    ...(meta?.limit.kind === 'until' ? { until: meta.limit.until } : {}),
     ...(total !== null ? { total } : {}),
   };
 }
@@ -125,7 +126,11 @@ function mapRowToRecurringRule(r: typeof schema.recurringRules.$inferSelect): Re
     frequency: r.frequency as RecurrenceFrequency,
     interval: normalizeRecurrenceInterval(r.interval),
     limit:
-      r.limitKind === 'count' && r.limitCount !== null ? { kind: 'count', count: r.limitCount } : { kind: 'infinite' },
+      r.limitKind === 'count' && r.limitCount !== null
+        ? { kind: 'count', count: r.limitCount }
+        : r.limitKind === 'until' && r.limitUntil
+          ? { kind: 'until', until: parseLocalDate(r.limitUntil) }
+          : { kind: 'infinite' },
     status: r.status as 'active' | 'canceled',
     createdAt: parseLocalDate(r.createdAt),
     ...(r.canceledAt ? { canceledAt: parseLocalDate(r.canceledAt) } : {}),
@@ -793,6 +798,7 @@ export class SqliteRepository implements FinanceRepository {
                   interval: normalizeRecurrenceInterval(rule.interval),
                   limitKind: rule.limit.kind,
                   limitCount: rule.limit.kind === 'count' ? rule.limit.count : null,
+                  limitUntil: rule.limit.kind === 'until' ? toLocalDateString(rule.limit.until) : null,
                   status: rule.status,
                   createdAt: toLocalDateString(rule.createdAt),
                   canceledAt: rule.canceledAt ? toLocalDateString(rule.canceledAt) : null,
@@ -940,6 +946,7 @@ export class SqliteRepository implements FinanceRepository {
               interval: newRule.interval,
               limitKind: newRule.limit.kind,
               limitCount: newRule.limit.kind === 'count' ? newRule.limit.count : null,
+              limitUntil: newRule.limit.kind === 'until' ? toLocalDateString(newRule.limit.until) : null,
               status: newRule.status,
               createdAt: toLocalDateString(newRule.createdAt),
               canceledAt: null,

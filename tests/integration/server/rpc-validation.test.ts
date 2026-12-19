@@ -125,7 +125,7 @@ describe('Server RPC Zod Validation Schemas', () => {
         value: 1200,
         frequency: 'weekly',
         interval: 2,
-        limit: { kind: 'infinite' },
+        limit: { kind: 'until', until: '2026-08-01' },
         transaction: {
           direction: 'expense',
           currency: 'USD',
@@ -141,6 +141,20 @@ describe('Server RPC Zod Validation Schemas', () => {
       ).toBe(false);
       expect(serializedTransactionDraftSchema.safeParse({ ...validRecurring, interval: 0 }).success).toBe(false);
       expect(serializedTransactionDraftSchema.safeParse({ ...validRecurring, interval: 100 }).success).toBe(false);
+      expect(
+        serializedTransactionDraftSchema.safeParse({
+          ...validRecurring,
+          limit: { kind: 'until', until: '2026-02-30' },
+        }).success,
+      ).toBe(false);
+      // until before startDate must be rejected
+      expect(
+        serializedTransactionDraftSchema.safeParse({
+          ...validRecurring,
+          startDate: '2026-06-01',
+          limit: { kind: 'until', until: '2026-01-01' },
+        }).success,
+      ).toBe(false);
     });
 
     it('validates saveTransactionDraft RPC with recurring edit scope and anchorTransaction', () => {

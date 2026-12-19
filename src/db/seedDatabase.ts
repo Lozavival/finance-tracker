@@ -210,6 +210,7 @@ export function resetAndSeedWorkspace(
             interval: rule.interval,
             limitKind: rule.limit.kind,
             limitCount: rule.limit.kind === 'count' ? rule.limit.count : null,
+            limitUntil: rule.limit.kind === 'until' ? toLocalDateString(rule.limit.until) : null,
             status: rule.status,
             createdAt: toLocalDateString(rule.createdAt),
             canceledAt: rule.canceledAt ? toLocalDateString(rule.canceledAt) : null,

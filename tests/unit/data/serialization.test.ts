@@ -91,6 +91,49 @@ describe('Data Serialization & Deserialization Engine', () => {
     expect(deserializeRecurringRule(legacy as unknown as typeof serialized).interval).toBe(1);
   });
 
+  it('round-trips RecurringRule, TransactionDraft, and Transaction with until limit', () => {
+    const untilDate = parseLocalDate('2026-12-31');
+    const rule: RecurringRule = {
+      id: 'rule-until',
+      description: 'Annual Pass',
+      value: 9900,
+      currency: 'USD',
+      direction: 'expense',
+      typeId: 'entertainment',
+      accountId: 'acc-1',
+      startDate: parseLocalDate('2026-01-01'),
+      createdAt: parseLocalDate('2025-12-20'),
+      frequency: 'weekly',
+      interval: 2,
+      limit: { kind: 'until', until: untilDate },
+      status: 'active',
+    };
+    const serializedRule = serializeRecurringRule(rule);
+    expect(serializedRule.limit).toEqual({ kind: 'until', until: '2026-12-31' });
+    expect(deserializeRecurringRule(serializedRule)).toEqual(rule);
+
+    const tx: Transaction = {
+      id: 'tx-until',
+      date: parseLocalDate('2026-01-01'),
+      description: 'Annual Pass',
+      typeId: 'entertainment',
+      direction: 'expense',
+      value: 9900,
+      currency: 'USD',
+      accountId: 'acc-1',
+      recurring: {
+        ruleId: 'rule-until',
+        iteration: 1,
+        frequency: 'weekly',
+        interval: 2,
+        until: untilDate,
+      },
+    };
+    const serializedTx = serializeTransaction(tx);
+    expect(serializedTx.recurring?.until).toBe('2026-12-31');
+    expect(deserializeTransaction(serializedTx)).toEqual(tx);
+  });
+
   it('round-trips WorkspaceSnapshot', () => {
     const snapshot = createTestSnapshot({
       loadedFromDate: parseLocalDate('2026-01-01'),

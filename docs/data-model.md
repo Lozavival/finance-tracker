@@ -136,8 +136,9 @@ erDiagram
         TEXT start_date "YYYY-MM-DD"
         TEXT frequency "'daily' | 'weekly' | 'monthly' | 'yearly'"
         INTEGER interval "integer >= 1"
-        TEXT limit_kind "'infinite' | 'count'"
+        TEXT limit_kind "'infinite' | 'count' | 'until'"
         INTEGER limit_count "nullable"
+        TEXT limit_until "nullable YYYY-MM-DD"
         TEXT status "'active' | 'canceled'"
         TEXT created_at "YYYY-MM-DD"
         TEXT canceled_at "nullable YYYY-MM-DD"
@@ -271,8 +272,9 @@ Stores recurring income or expense templates used to project occurrences into `t
 | `start_date` | `TEXT` | `NOT NULL` | First occurrence date (`YYYY-MM-DD`). |
 | `frequency` | `TEXT` | `NOT NULL DEFAULT 'monthly'` | Recurrence unit (`'daily'`, `'weekly'`, `'monthly'`, or `'yearly'`). |
 | `interval` | `INTEGER` | `NOT NULL DEFAULT 1` | Positive integer step between occurrences (`1..99`, e.g., `2` + `'weekly'` = biweekly). |
-| `limit_kind` | `TEXT` | `NOT NULL` | Projection bound (`'infinite'` or `'count'`). |
+| `limit_kind` | `TEXT` | `NOT NULL` | Projection bound (`'infinite'`, `'count'`, or `'until'`). |
 | `limit_count` | `INTEGER` | Nullable | Total occurrence count when `limit_kind = 'count'`. |
+| `limit_until` | `TEXT` | Nullable | Inclusive end date (`YYYY-MM-DD`) when `limit_kind = 'until'`. |
 | `status` | `TEXT` | `NOT NULL` | Lifecycle status (`'active'` or `'canceled'`). |
 | `created_at` | `TEXT` | `NOT NULL` | Rule creation date (`YYYY-MM-DD`). |
 | `canceled_at` | `TEXT` | Nullable | Cutoff date (`YYYY-MM-DD`) on or after which occurrences are removed. |

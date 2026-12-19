@@ -105,13 +105,14 @@ describe('Database Schema & Constraint Parity', () => {
     expect(row.amount_cents).toBe(largeAmountCents);
   });
 
-  it('includes interval column on recurring_rules', () => {
+  it('includes interval and limit_until columns on recurring_rules', () => {
     const cols = dbCtx.conn.sqlite.prepare('PRAGMA table_info(recurring_rules)').all() as Array<{ name: string }>;
     const colNames = cols.map(c => c.name);
     expect(colNames).toContain('interval');
+    expect(colNames).toContain('limit_until');
   });
 
-  it('migrates a legacy recurring_rules table without interval idempotently', () => {
+  it('migrates a legacy recurring_rules table without interval or limit_until idempotently', () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ft-migration-test-'));
     const dbPath = path.join(tmpDir, 'legacy.db');
     try {
@@ -187,17 +188,17 @@ describe('Database Schema & Constraint Parity', () => {
 
       const firstOpen = createDatabaseConnection(dbPath);
       const row1 = firstOpen.sqlite
-        .prepare('SELECT id, interval FROM recurring_rules WHERE id = ?')
-        .get('legacy-rule') as { id: string; interval: number };
-      expect(row1).toEqual({ id: 'legacy-rule', interval: 1 });
+        .prepare('SELECT id, interval, limit_until FROM recurring_rules WHERE id = ?')
+        .get('legacy-rule') as { id: string; interval: number; limit_until: string | null };
+      expect(row1).toEqual({ id: 'legacy-rule', interval: 1, limit_until: null });
       firstOpen.sqlite.close();
 
       // Re-opening must be idempotent
       const secondOpen = createDatabaseConnection(dbPath);
       const row2 = secondOpen.sqlite
-        .prepare('SELECT id, interval FROM recurring_rules WHERE id = ?')
-        .get('legacy-rule') as { id: string; interval: number };
-      expect(row2).toEqual({ id: 'legacy-rule', interval: 1 });
+        .prepare('SELECT id, interval, limit_until FROM recurring_rules WHERE id = ?')
+        .get('legacy-rule') as { id: string; interval: number; limit_until: string | null };
+      expect(row2).toEqual({ id: 'legacy-rule', interval: 1, limit_until: null });
       secondOpen.sqlite.close();
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });

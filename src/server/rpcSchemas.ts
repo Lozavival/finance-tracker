@@ -62,6 +62,7 @@ export const recurrenceIntervalSchema = z.number().int().min(1).max(MAX_RECURREN
 export const recurrenceLimitSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('infinite') }),
   z.object({ kind: z.literal('count'), count: z.number().int().min(1).max(MAX_RECURRING_COUNT) }),
+  z.object({ kind: z.literal('until'), until: localDateStringSchema }),
 ]);
 
 export const serializedTransactionSchema = z.object({
@@ -88,6 +89,7 @@ export const serializedTransactionSchema = z.object({
       iteration: z.number().int().positive(),
       frequency: recurrenceFrequencySchema.optional(),
       interval: recurrenceIntervalSchema.optional(),
+      until: localDateStringSchema.optional(),
       total: z.number().int().min(1).max(MAX_RECURRING_COUNT).optional(),
     })
     .optional(),
@@ -121,21 +123,26 @@ export const serializedTransactionDraftSchema = z.discriminatedUnion('kind', [
     totalValue: z.number().int().positive(),
     firstDate: localDateStringSchema,
   }),
-  z.object({
-    kind: z.literal('recurring'),
-    transaction: serializedTransactionSchema.omit({
-      id: true,
-      date: true,
-      value: true,
-      recurring: true,
-      installment: true,
+  z
+    .object({
+      kind: z.literal('recurring'),
+      transaction: serializedTransactionSchema.omit({
+        id: true,
+        date: true,
+        value: true,
+        recurring: true,
+        installment: true,
+      }),
+      value: z.number().int().positive(),
+      frequency: recurrenceFrequencySchema,
+      interval: recurrenceIntervalSchema.default(1),
+      startDate: localDateStringSchema,
+      limit: recurrenceLimitSchema,
+    })
+    .refine(val => val.limit.kind !== 'until' || val.limit.until >= val.startDate, {
+      message: 'limit.until must be on or after startDate',
+      path: ['limit', 'until'],
     }),
-    value: z.number().int().positive(),
-    frequency: recurrenceFrequencySchema,
-    interval: recurrenceIntervalSchema.default(1),
-    startDate: localDateStringSchema,
-    limit: recurrenceLimitSchema,
-  }),
 ]);
 
 export const serializedEditingTargetSchema = z

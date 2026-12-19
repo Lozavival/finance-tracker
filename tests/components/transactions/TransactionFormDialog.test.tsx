@@ -497,7 +497,7 @@ describe('TransactionFormDialog Component', () => {
     expect(draft.limit).toEqual({ kind: 'count', count: 12 });
   });
 
-  it('supports selecting non-monthly frequency and custom interval with validation', () => {
+  it('supports selecting non-monthly frequency, custom interval, and On date (until) limit with validation', () => {
     const onSave = vi.fn();
 
     renderWithProviders(
@@ -528,16 +528,35 @@ describe('TransactionFormDialog Component', () => {
     fireEvent.click(document.getElementById('recurring-frequency') as HTMLElement);
     fireEvent.click(screen.getByRole('option', { name: /weeks/i }));
 
+    // Choose "On date" without picking a date -> validation error
+    fireEvent.click(screen.getByRole('button', { name: /on date/i }));
+    fireEvent.submit(form);
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.getByText(/choose an end date/i)).toBeInTheDocument();
+
+    // Pick valid end date after defaultDate (2026-03-15)
+    const untilInput = document.getElementById('recurring-until') as HTMLInputElement;
+    fireEvent.focus(untilInput);
+    fireEvent.change(untilInput, { target: { value: '06/30/2026' } });
+    fireEvent.blur(untilInput);
+
     fireEvent.submit(form);
     expect(onSave).toHaveBeenCalledTimes(1);
     const draft = onSave.mock.calls[0][0];
     expect(draft.kind).toBe('recurring');
     expect(draft.frequency).toBe('weekly');
     expect(draft.interval).toBe(2);
-    expect(draft.limit.kind).toBe('infinite');
+    expect(draft.limit.kind).toBe('until');
+
+    // Submitting while end date is cleared (before blur restores previous value) must block save
+    fireEvent.focus(untilInput);
+    fireEvent.change(untilInput, { target: { value: '' } });
+    fireEvent.submit(form);
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/choose an end date/i)).toBeInTheDocument();
   });
 
-  it('resets recurrence frequency and interval state when switching to a single transaction', () => {
+  it('resets recurrence frequency, interval, and until state when switching to a single transaction', () => {
     const onSave = vi.fn();
     const recurringAnchor = {
       id: 'tx-rec-weekly',
@@ -553,6 +572,7 @@ describe('TransactionFormDialog Component', () => {
         iteration: 1,
         frequency: 'weekly' as const,
         interval: 2,
+        until: parseLocalDate('2026-06-30'),
       },
     };
     const singleTx = {
@@ -589,6 +609,7 @@ describe('TransactionFormDialog Component', () => {
 
     fireEvent.click(screen.getByRole('switch', { name: /^repeat$/i }));
     expect(document.getElementById('recurring-interval')).toHaveValue(1);
+    expect(document.getElementById('recurring-until')).not.toBeInTheDocument();
   });
 
   it('does not crash when opened with an empty editing.series array', () => {

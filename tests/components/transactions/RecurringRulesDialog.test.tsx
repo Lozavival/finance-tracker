@@ -76,7 +76,7 @@ describe('RecurringRulesDialog Component', () => {
     expect(screen.queryByText('Rent')).not.toBeInTheDocument();
   });
 
-  it('displays cadence badge and per-unit text for non-monthly recurring rules', async () => {
+  it('displays cadence badge, per-unit text, and until date for non-monthly recurring rules', async () => {
     const initialSettings = createTestSettings();
     const repository = new InMemoryFinanceRepository('empty');
     await repository.saveTransactionDraft(
@@ -86,7 +86,7 @@ describe('RecurringRulesDialog Component', () => {
         value: 8000,
         frequency: 'weekly',
         interval: 2,
-        limit: { kind: 'infinite' },
+        limit: { kind: 'until', until: parseLocalDate('2026-06-30') },
         transaction: {
           description: 'Biweekly Tutoring',
           typeId: 'bills',
@@ -109,5 +109,6 @@ describe('RecurringRulesDialog Component', () => {
 
     expect(screen.getByText('Every 2 weeks')).toBeInTheDocument();
     expect(screen.getByText('every 2 weeks')).toBeInTheDocument();
+    expect(screen.getByText(/until/i)).toBeInTheDocument();
   });
 });

@@ -1,7 +1,7 @@
 import { parseLocalDate, toLocalDateString } from '../dates';
 import type { AccountConfig, Settings } from '../settings';
 import type { Transaction, TransactionDraft, EditingTarget } from '../transactions';
-import type { RecurrenceFrequency, RecurringRule } from '../recurring';
+import type { RecurrenceFrequency, RecurringInfo, RecurringRule } from '../recurring';
 import type { WorkspaceSnapshot } from './types';
 import { logger } from '../../lib/logger';
 
@@ -15,14 +15,23 @@ export type SerializedSettings = Omit<Settings, 'accounts'> & {
   accounts: SerializedAccountConfig[];
 };
 
-export type SerializedTransaction = Omit<Transaction, 'date'> & {
-  date: string;
+export type SerializedRecurringInfo = Omit<RecurringInfo, 'until'> & {
+  until?: string;
 };
 
-export type SerializedRecurringRule = Omit<RecurringRule, 'startDate' | 'createdAt' | 'canceledAt'> & {
+export type SerializedRecurrenceLimit =
+  { kind: 'infinite' } | { kind: 'count'; count: number } | { kind: 'until'; until: string };
+
+export type SerializedTransaction = Omit<Transaction, 'date' | 'recurring'> & {
+  date: string;
+  recurring?: SerializedRecurringInfo;
+};
+
+export type SerializedRecurringRule = Omit<RecurringRule, 'startDate' | 'createdAt' | 'canceledAt' | 'limit'> & {
   startDate: string;
   createdAt: string;
   canceledAt?: string;
+  limit: SerializedRecurrenceLimit;
 };
 
 export type SerializedWorkspaceSnapshot = {
@@ -36,7 +45,7 @@ export type SerializedWorkspaceSnapshot = {
 export type SerializedTransactionDraft =
   | {
       kind: 'single';
-      transaction: Omit<Transaction, 'id' | 'date'> & { date: string };
+      transaction: Omit<SerializedTransaction, 'id'>;
     }
   | {
       kind: 'transfer';
@@ -62,7 +71,7 @@ export type SerializedTransactionDraft =
       value: number;
       frequency: RecurrenceFrequency;
       interval: number;
-      limit: { kind: 'infinite' } | { kind: 'count'; count: number };
+      limit: SerializedRecurrenceLimit;
     };
 
 export type SerializedEditingTarget =
@@ -91,10 +100,28 @@ export function deserializeAccount(acc: SerializedAccountConfig): AccountConfig 
   };
 }
 
-export function serializeTransaction(tx: Transaction): SerializedTransaction {
+function serializeRecurringInfo(info: RecurringInfo): SerializedRecurringInfo {
+  const { until, ...rest } = info;
   return {
-    ...tx,
+    ...rest,
+    ...(until ? { until: toLocalDateString(until) } : {}),
+  };
+}
+
+function deserializeRecurringInfo(info: SerializedRecurringInfo): RecurringInfo {
+  const { until, ...rest } = info;
+  return {
+    ...rest,
+    ...(until ? { until: parseLocalDate(until) } : {}),
+  };
+}
+
+export function serializeTransaction(tx: Transaction): SerializedTransaction {
+  const { recurring, ...rest } = tx;
+  return {
+    ...rest,
     date: toLocalDateString(tx.date),
+    ...(recurring ? { recurring: serializeRecurringInfo(recurring) } : {}),
   };
 }
 
@@ -103,9 +130,11 @@ export function deserializeTransaction(tx: SerializedTransaction): Transaction {
   if (isNaN(parsedDate.getTime())) {
     serializationLogger.warn(`Invalid date encountered while deserializing transaction "${tx.id}": "${tx.date}"`);
   }
+  const { recurring, ...rest } = tx;
   return {
-    ...tx,
+    ...rest,
     date: parsedDate,
+    ...(recurring ? { recurring: deserializeRecurringInfo(recurring) } : {}),
   };
 }
 
@@ -115,6 +144,7 @@ export function serializeRecurringRule(rule: RecurringRule): SerializedRecurring
     startDate: toLocalDateString(rule.startDate),
     createdAt: toLocalDateString(rule.createdAt),
     canceledAt: rule.canceledAt ? toLocalDateString(rule.canceledAt) : undefined,
+    limit: rule.limit.kind === 'until' ? { kind: 'until', until: toLocalDateString(rule.limit.until) } : rule.limit,
   };
 }
 
@@ -125,6 +155,7 @@ export function deserializeRecurringRule(rule: SerializedRecurringRule): Recurri
     startDate: parseLocalDate(rule.startDate),
     createdAt: parseLocalDate(rule.createdAt),
     canceledAt: rule.canceledAt ? parseLocalDate(rule.canceledAt) : undefined,
+    limit: rule.limit.kind === 'until' ? { kind: 'until', until: parseLocalDate(rule.limit.until) } : rule.limit,
   };
 }
 
@@ -161,11 +192,13 @@ export function deserializeSnapshot(raw: SerializedWorkspaceSnapshot): Workspace
 
 export function serializeDraft(draft: TransactionDraft): SerializedTransactionDraft {
   if (draft.kind === 'single') {
+    const { recurring, ...rest } = draft.transaction;
     return {
       kind: 'single',
       transaction: {
-        ...draft.transaction,
+        ...rest,
         date: toLocalDateString(draft.transaction.date),
+        ...(recurring ? { recurring: serializeRecurringInfo(recurring) } : {}),
       },
     };
   }
@@ -184,16 +217,19 @@ export function serializeDraft(draft: TransactionDraft): SerializedTransactionDr
   return {
     ...draft,
     startDate: toLocalDateString(draft.startDate),
+    limit: draft.limit.kind === 'until' ? { kind: 'until', until: toLocalDateString(draft.limit.until) } : draft.limit,
   };
 }
 
 export function deserializeDraft(raw: SerializedTransactionDraft): TransactionDraft {
   if (raw.kind === 'single') {
+    const { recurring, ...rest } = raw.transaction;
     return {
       kind: 'single',
       transaction: {
-        ...raw.transaction,
+        ...rest,
         date: parseLocalDate(raw.transaction.date),
+        ...(recurring ? { recurring: deserializeRecurringInfo(recurring) } : {}),
       },
     };
   }
@@ -213,6 +249,7 @@ export function deserializeDraft(raw: SerializedTransactionDraft): TransactionDr
     ...raw,
     interval: raw.interval ?? 1,
     startDate: parseLocalDate(raw.startDate),
+    limit: raw.limit.kind === 'until' ? { kind: 'until', until: parseLocalDate(raw.limit.until) } : raw.limit,
   };
 }
 

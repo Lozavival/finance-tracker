@@ -283,14 +283,15 @@ describe('SqliteFinanceRepository Integration', () => {
       expect(updatedRule.startDate).toEqual(parseLocalDate('2026-02-12'));
     });
 
-    it('persists non-monthly frequency and interval on rules and loaded transactions', async () => {
+    it('persists non-monthly frequency, interval, and until date on rules and loaded transactions', async () => {
+      const untilDate = parseLocalDate('2026-03-29');
       const created = await dbCtx.repo.saveTransactionDraft({
         kind: 'recurring',
         startDate: parseLocalDate('2026-03-01'),
         value: 4500,
         frequency: 'weekly',
         interval: 2,
-        limit: { kind: 'count', count: 3 },
+        limit: { kind: 'until', until: untilDate },
         transaction: {
           description: 'Biweekly Cleaning',
           typeId: 'food-dining',
@@ -303,12 +304,14 @@ describe('SqliteFinanceRepository Integration', () => {
       const rule = created.recurringRules.find(r => r.description === 'Biweekly Cleaning')!;
       expect(rule.frequency).toBe('weekly');
       expect(rule.interval).toBe(2);
+      expect(rule.limit).toEqual({ kind: 'until', until: untilDate });
 
       const txs = created.transactions.filter(t => t.recurring?.ruleId === rule.id);
       expect(txs).toHaveLength(3);
       expect(txs[0].recurring).toMatchObject({
         frequency: 'weekly',
         interval: 2,
+        until: untilDate,
       });
     });
   });

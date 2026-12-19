@@ -116,6 +116,7 @@ export function useTransactionActions() {
         ruleId: rule.id,
         iteration: 1,
         ...(rule.limit.kind === 'count' ? { total: rule.limit.count } : {}),
+        ...(rule.limit.kind === 'until' ? { until: rule.limit.until } : {}),
         frequency: rule.frequency,
         interval: rule.interval,
       },
