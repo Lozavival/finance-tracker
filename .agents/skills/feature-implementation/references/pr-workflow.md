@@ -36,7 +36,7 @@ End-to-end shipping procedure for a single agent owning its feature branch and P
    - `npm run build`
    - `npm run build:electron` (if `electron/` or shared server/DB startup changed)
    - Relevant unit/component/integration/E2E tests
-   - Living documentation sync (`docs/spec.md`, `docs/flows.md`, `docs/testing.md`, etc.) if behavior changed.
+   - Living documentation sync (`docs/spec.md`, `docs/flows.md`, `docs/testing.md`, `CHANGELOG.md` for user-facing changes, etc.) if behavior changed.
 
 ---
 

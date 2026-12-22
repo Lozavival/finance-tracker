@@ -58,7 +58,7 @@ Use this phase for new features, behavioral changes, refactors, or any work star
 ### 2.2 Implement (Code + Tests + Living Docs)
 1. **Code**: Implement changes following `AGENTS.md` and the domain rules in `.agents/rules/` (`ui-design-system.md`, `backend-and-domain.md`, `release-versioning.md`).
 2. **Tests**: Add or update unit, integration, component, and/or E2E tests (always add a regression test for bug fixes).
-3. **Living Documentation**: Whenever behavior, business rules, schemas, external interfaces, or test inventories change, activate `.agents/skills/app-doc-generation/SKILL.md` and update the matching `docs/` files, `README.md`, or `AGENTS.md` in the same change set.
+3. **Living Documentation**: Whenever behavior, business rules, schemas, external interfaces, or test inventories change, activate `.agents/skills/app-doc-generation/SKILL.md` and update the matching `docs/` files, `README.md`, or `AGENTS.md` in the same change set. For user-facing changes, also add an entry under the active `## [<version>]` section in `CHANGELOG.md`.
 
 ### 2.3 Verification Gate
 Run the verification suite appropriate to the touched files before review or committing:

@@ -50,6 +50,8 @@ Check whether the code changes alter behavior, contracts, schema, or test invent
   - Header: `<type>(<optional scope>): <short description>`, <= 72 chars, lowercase, imperative mood.
   - Body: blank line after header, lines wrapped <= 80 chars, no hard tabs (`\t`), no trailing whitespace.
   - Verify with `npx commitlint --from <base> --to HEAD --verbose` when reviewing a branch.
+- **Release Notes (`CHANGELOG.md`)**:
+  - For user-facing features, behavior changes, or bug fixes, verify a concise entry was added under the active `## [<version>]` section matching `package.json` (`Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, or `Security`). Flag missing entries as `Minor` (blocks approval).
 - **Semantic Versioning (`package.json`)**:
   - `develop` must remain one SemVer 2.0.0 version ahead of `main` (`PATCH` for fixes, `MINOR` for backward-compatible features, `MAJOR` for breaking changes, `-rc.N`/`-beta.N` for pre-releases).
   - Remember: merging into `main` triggers `.github/workflows/cd.yml`, which automatically tags `v<version>` from `package.json` and publishes a GitHub Release. Flag if a PR targeting `develop` or `main` introduces user-facing/breaking changes without an appropriate version state, or accidentally downgrades/duplicates an existing tag.
