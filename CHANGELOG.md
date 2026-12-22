@@ -18,6 +18,7 @@ All notable user-facing changes to this project will be documented in this file.
 ### Fixed
 
 - **Notification Toasts Over Dialogs**: Rendered notification toasts above open dialogs so alerts and Undo buttons remain clickable without dismissing the dialog.
+- **Transaction Table Search Accented Input**: Preserved accented characters typed via dead keys or IME composition in the Transactions search bar by keeping local synchronous draft state while syncing with URL query parameters.
 
 ## [1.0.0-beta.1] - 2026-12-13
 
