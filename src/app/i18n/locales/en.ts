@@ -60,6 +60,8 @@ export const en = {
     previousYear: 'Previous year',
     nextYear: 'Next year',
     backToCurrentMonth: 'Back to current month',
+    noMatchingOptions: 'No matching options',
+    toggleOptions: 'Toggle options',
   },
   nav: {
     primary: 'Primary Navigation',

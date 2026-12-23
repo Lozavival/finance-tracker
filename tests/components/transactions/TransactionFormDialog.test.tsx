@@ -349,7 +349,7 @@ describe('TransactionFormDialog Component', () => {
       { initialSettings },
     );
 
-    expect(screen.getByRole('combobox', { name: /form of payment/i })).toHaveTextContent(/^none$/i);
+    expect(screen.getByRole('combobox', { name: /form of payment/i })).toHaveValue('None');
 
     const submitBtn = screen.getByRole('button', { name: /save changes/i });
     fireEvent.submit(submitBtn.closest('form')!);
@@ -806,5 +806,67 @@ describe('TransactionFormDialog Component', () => {
     // Cancel closes the dialog via onOpenChange(false)
     fireEvent.click(screen.getByRole('button', { name: /^cancel$/i }));
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it('supports day/month current-year date autofill and inline type-to-filter selection for category, account, and payment method', () => {
+    const onSave = vi.fn();
+    const currentYear = new Date().getFullYear();
+
+    renderWithProviders(
+      <TransactionFormDialog
+        open={true}
+        editing={null}
+        defaultDate={defaultDate}
+        defaultAccount="test-checking"
+        onOpenChange={vi.fn()}
+        onSave={onSave}
+      />,
+      { initialSettings },
+    );
+
+    fireEvent.change(screen.getByLabelText(/description/i), { target: { value: 'Quick Lunch' } });
+    fireEvent.change(document.getElementById('transaction-value') as HTMLInputElement, { target: { value: '24.00' } });
+
+    // Type only month/day in date input and blur -> autofills current year
+    const dateInput = document.getElementById('transaction-date') as HTMLInputElement;
+    fireEvent.focus(dateInput);
+    fireEvent.change(dateInput, { target: { value: '04/09' } });
+    fireEvent.blur(dateInput);
+    expect(dateInput.value).toBe(`04/09/${currentYear}`);
+
+    // Type into Category and confirm first match with Enter
+    const categoryInput = screen.getByRole('combobox', { name: /category/i });
+    fireEvent.focus(categoryInput);
+    fireEvent.change(categoryInput, { target: { value: 'food' } });
+    fireEvent.keyDown(categoryInput, { key: 'Enter' });
+    expect(categoryInput).toHaveValue('Food & Dining');
+
+    // Type into Account and confirm first match with Tab
+    const accountInput = screen.getByRole('combobox', { name: /account/i });
+    fireEvent.focus(accountInput);
+    fireEvent.change(accountInput, { target: { value: 'sav' } });
+    fireEvent.keyDown(accountInput, { key: 'Tab' });
+    fireEvent.blur(accountInput);
+    expect(accountInput).toHaveValue('Savings Fund');
+
+    // Type into Form of Payment and confirm first match with Enter
+    const paymentInput = screen.getByRole('combobox', { name: /form of payment/i });
+    fireEvent.focus(paymentInput);
+    fireEvent.change(paymentInput, { target: { value: 'none' } });
+    fireEvent.keyDown(paymentInput, { key: 'Enter' });
+    expect(paymentInput).toHaveValue('None');
+
+    const submitBtn = screen.getByRole('button', { name: /^add transaction$/i });
+    fireEvent.submit(submitBtn.closest('form')!);
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+    const draft = onSave.mock.calls[0][0];
+    expect(draft.kind).toBe('single');
+    expect(draft.transaction.date.getFullYear()).toBe(currentYear);
+    expect(draft.transaction.date.getMonth()).toBe(3);
+    expect(draft.transaction.date.getDate()).toBe(9);
+    expect(draft.transaction.typeId).toBe('food-dining');
+    expect(draft.transaction.accountId).toBe('test-savings');
+    expect(draft.transaction.paymentMethodId).toBeUndefined();
   });
 });

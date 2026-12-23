@@ -13,7 +13,7 @@ This document describes the operational user journeys of the Finance Tracker app
 1. User navigates to `/transactions` and clicks "+ Add Transaction".
 2. The transaction dialog opens with single expense mode selected by default.
 3. User selects flow direction: "Expense" (styled with red/orange theme accents) or "Income" (styled with green theme accents).
-4. User enters description, transaction date (typing a full date, typing only day and month and leaving the field or pressing `Enter` to autofill the current year, or selecting from the calendar picker), amount, account, category type, and optionally a payment method for expenses (defaulting to the account's primary method, or selectable as "None"). If a future date is chosen, an informational non-blocking notice confirms the entry will be saved as a scheduled transaction.
+4. User enters description, transaction date (typing a full date, typing only day and month and leaving the field or pressing `Enter` to autofill the current year, or selecting from the calendar picker), amount, account, category type, and optionally a payment method for expenses (defaulting to the account's primary method, or selectable as "None"). For category, account, and payment method fields, the user can select from the list or type directly into the field to filter options and confirm the highlighted first match with `Enter`, `Tab`, or click (pressing `Escape` or clicking away without confirming restores the previous choice). If a future date is chosen, an informational non-blocking notice confirms the entry will be saved as a scheduled transaction.
 5. If required fields are missing, the amount is non-positive, or the transaction date is invalid, incomplete, or earlier than the selected account's opening date, validation highlights invalid fields with inline error messages and blocks saving → **END**.
 6. User clicks "Add Transaction"; dialog closes, transaction is appended to the ledger, and the record is persisted to the database.
 7. A temporary success notification confirms the creation.
@@ -287,7 +287,7 @@ This document describes the operational user journeys of the Finance Tracker app
 
 1. User navigates to `/settings` → "Transaction Types" tab and clicks delete on an existing category.
 2. The deletion dialog opens, disabling the delete button and indicating how many transactions currently use this category (if it is the last remaining category in that direction, deletion is blocked → **END**).
-3. User selects a replacement category from the dropdown (filtered to the same cash flow direction).
+3. User selects a replacement category from the searchable dropdown (filtered to the same cash flow direction), choosing from the list or typing to filter and confirming the highlighted match with `Enter`, `Tab`, or click.
 4. Once a replacement is selected, "Reassign and Delete" becomes enabled.
 5. User confirms; database atomically reassigns all referencing transactions and recurring rules to the replacement category and deletes the old category configuration.
 6. Note: Core system categories (e.g., `transfer`) cannot be deleted or reassigned.
@@ -319,7 +319,7 @@ This document describes the operational user journeys of the Finance Tracker app
 2. The deletion dialog checks for referencing transactions:
    - If transactions use this payment method, the confirm button is disabled and the dialog indicates the count of affected transactions.
    - A replacement payment method selector is displayed, listing available active payment methods.
-3. User selects an active replacement payment method from the dropdown.
+3. User selects an active replacement payment method from the searchable dropdown (choosing from the list or typing to filter and confirming the highlighted match with `Enter`, `Tab`, or click).
 4. User clicks "Reassign and Delete"; all referencing transactions and recurring rules are atomically updated to the replacement method in the database.
 5. Note: Core system payment methods (`cash`, `credit-card`) are protected and cannot be deleted.
 

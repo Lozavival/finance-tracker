@@ -62,6 +62,8 @@ export const pt: Translations = {
     previousYear: 'Ano anterior',
     nextYear: 'Próximo ano',
     backToCurrentMonth: 'Voltar para o mês atual',
+    noMatchingOptions: 'Nenhuma opção encontrada',
+    toggleOptions: 'Alternar opções',
   },
   nav: {
     primary: 'Navegação principal',

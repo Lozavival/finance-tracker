@@ -11,6 +11,7 @@ All notable user-facing changes to this project will be documented in this file.
 - **Multi-Frequency Recurring Rules**: Support daily, weekly, monthly, and yearly cadences with custom intervals (`1–99`), projected over a 24-month horizon (up to 732 occurrences).
 - **Recurring Rule End Date**: Stop recurring rules on an inclusive chosen end date (`On date`), with validation requiring the end date to be on or after the start date and clean cancellation if a *this and future* edit moves past it.
 - **Day/Month Date Autofill**: Type only the day and month into any date field and press `Enter`, `Tab`, or leave the field to automatically fill in the current year while keeping full custom year entry and calendar/range validation intact.
+- **Inline Searchable Selectors**: Converted category, account, payment method, transfer account, and deletion reassignment dropdowns into inline searchable combobox inputs with accent-insensitive filtering, prefix-first ranking, first-match highlighting, and `Enter`/`Tab`/click confirmation (`Escape` or unconfirmed blur reverts).
 
 ### Changed
 
