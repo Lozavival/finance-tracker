@@ -213,7 +213,7 @@ describe('TransactionFormDialog Component', () => {
     expect(onSave).not.toHaveBeenCalled();
 
     // Incomplete input submitted directly via Enter must also block save and surface inline error
-    fireEvent.change(dateInput, { target: { value: '03/1' } });
+    fireEvent.change(dateInput, { target: { value: '03/' } });
     fireEvent.submit(submitBtn.closest('form')!);
     expect(onSave).not.toHaveBeenCalled();
     expect(screen.getAllByText(/MM\/DD\/YYYY/)).toHaveLength(1);

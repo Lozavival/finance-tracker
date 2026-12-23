@@ -13,7 +13,7 @@ This document describes the operational user journeys of the Finance Tracker app
 1. User navigates to `/transactions` and clicks "+ Add Transaction".
 2. The transaction dialog opens with single expense mode selected by default.
 3. User selects flow direction: "Expense" (styled with red/orange theme accents) or "Income" (styled with green theme accents).
-4. User enters description, transaction date (typing directly or selecting from the calendar picker), amount, account, category type, and optionally a payment method for expenses (defaulting to the account's primary method, or selectable as "None"). If a future date is chosen, an informational non-blocking notice confirms the entry will be saved as a scheduled transaction.
+4. User enters description, transaction date (typing a full date, typing only day and month and leaving the field or pressing `Enter` to autofill the current year, or selecting from the calendar picker), amount, account, category type, and optionally a payment method for expenses (defaulting to the account's primary method, or selectable as "None"). If a future date is chosen, an informational non-blocking notice confirms the entry will be saved as a scheduled transaction.
 5. If required fields are missing, the amount is non-positive, or the transaction date is invalid, incomplete, or earlier than the selected account's opening date, validation highlights invalid fields with inline error messages and blocks saving → **END**.
 6. User clicks "Add Transaction"; dialog closes, transaction is appended to the ledger, and the record is persisted to the database.
 7. A temporary success notification confirms the creation.

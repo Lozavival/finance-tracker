@@ -7,6 +7,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/
 import { getToday } from '@/data/dates';
 import {
   applyDateInputMask,
+  completePartialDateInput,
   formatDateInput,
   normalizeCalendarDate,
   parseDateInput,
@@ -175,8 +176,35 @@ export function DateField({
     }
   };
 
+  const commitPartialYear = (): boolean => {
+    const completed = completePartialDateInput(inputText, getToday().getFullYear());
+    if (completed === inputText) {
+      return false;
+    }
+    const parsed = parseDateInput(completed, locale, isDateDisabled);
+    if (parsed.status === 'valid') {
+      setInputText(formatDateInput(parsed.date, locale));
+      setLocalError(null);
+      lastEmittedTimeRef.current = parsed.date.getTime();
+      setDisplayMonth(new Date(parsed.date.getFullYear(), parsed.date.getMonth(), 1));
+      onChange(parsed.date);
+    } else if (parsed.status === 'disabled') {
+      setInputText(completed);
+      setLocalError(parsed.error);
+    } else if (parsed.status === 'invalid') {
+      if (parsed.error === 'invalidDate') {
+        setInputText(completed);
+      }
+      setLocalError(parsed.error);
+    }
+    return true;
+  };
+
   const handleBlur = () => {
     setIsFocused(false);
+    if (commitPartialYear()) {
+      return;
+    }
     const parsed = parseDateInput(inputText, locale, isDateDisabled);
     if (parsed.status === 'empty') {
       setLocalError(null);
@@ -239,7 +267,11 @@ export function DateField({
         onBlur={handleBlur}
         onChange={handleInputChange}
         onKeyDown={e => {
-          if (e.key === 'ArrowDown' || (e.altKey && e.key === 'ArrowDown')) {
+          if (e.key === 'Enter') {
+            if (commitPartialYear()) {
+              e.preventDefault();
+            }
+          } else if (e.key === 'ArrowDown' || (e.altKey && e.key === 'ArrowDown')) {
             e.preventDefault();
             handleOpenChange(true);
           } else if (e.key === 'Escape' && open) {

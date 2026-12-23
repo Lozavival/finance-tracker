@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { applyDateInputMask, formatDateInput, getDateInputOrder, parseDateInput } from '@/data/dateInput';
+import {
+  applyDateInputMask,
+  completePartialDateInput,
+  formatDateInput,
+  getDateInputOrder,
+  parseDateInput,
+} from '@/data/dateInput';
 import { parseLocalDate } from '@/data/dates';
 
 describe('dateInput utilities', () => {
@@ -80,5 +86,22 @@ describe('dateInput utilities', () => {
       expect(brValid.date.getMonth()).toBe(11);
       expect(brValid.date.getDate()).toBe(8);
     }
+  });
+
+  it('completes partial day/month inputs with default year and leaves others unchanged', () => {
+    expect(completePartialDateInput('03/15', 2026)).toBe('03/15/2026');
+    expect(completePartialDateInput('03/15/', 2026)).toBe('03/15/2026');
+    expect(completePartialDateInput('3/5', 2026)).toBe('03/05/2026');
+    expect(completePartialDateInput('3/05/', 2026)).toBe('03/05/2026');
+    expect(completePartialDateInput('15/3', 2026)).toBe('15/03/2026');
+    expect(completePartialDateInput(' 04/09 ', 2028)).toBe('04/09/2028');
+
+    // Leaves empty, single-segment, partial-year, and full dates untouched
+    expect(completePartialDateInput('', 2026)).toBe('');
+    expect(completePartialDateInput('03', 2026)).toBe('03');
+    expect(completePartialDateInput('03/', 2026)).toBe('03/');
+    expect(completePartialDateInput('03/15/26', 2026)).toBe('03/15/26');
+    expect(completePartialDateInput('03/15/202', 2026)).toBe('03/15/202');
+    expect(completePartialDateInput('03/15/2025', 2026)).toBe('03/15/2025');
   });
 });

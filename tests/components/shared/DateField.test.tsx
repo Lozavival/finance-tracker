@@ -79,7 +79,7 @@ describe('DateField Component', () => {
     expect(input.value).toBe('05/20/2026');
 
     fireEvent.focus(input);
-    fireEvent.change(input, { target: { value: '05/2' } });
+    fireEvent.change(input, { target: { value: '05/' } });
     fireEvent.blur(input);
     expect(screen.getByRole('alert')).toHaveTextContent(/MM\/DD\/YYYY/);
 
@@ -190,5 +190,110 @@ describe('DateField Component', () => {
     expect(emitted.getMonth()).toBe(0);
     expect(emitted.getDate()).toBe(15);
     expect(onValidationChange).toHaveBeenLastCalledWith({ isValid: true, status: 'valid', error: null });
+  });
+
+  it('autofills current year on blur and Enter for partial day/month inputs without overwriting custom years', () => {
+    const currentYear = new Date().getFullYear();
+    const onChange = vi.fn();
+    const onSubmit = vi.fn(e => e.preventDefault());
+
+    renderWithProviders(
+      <form onSubmit={onSubmit}>
+        <DateField placeholder="Choose date" value={undefined} onChange={onChange} />
+      </form>,
+    );
+
+    const input = screen.getByRole('textbox', { name: 'Choose date' }) as HTMLInputElement;
+
+    // Autofill on blur with trailing slash
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: '03/15' } });
+    expect(input.value).toBe('03/15/');
+    expect(onChange).not.toHaveBeenCalled();
+
+    fireEvent.blur(input);
+    expect(input.value).toBe(`03/15/${currentYear}`);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    const firstDate = onChange.mock.calls[0][0] as Date;
+    expect(firstDate.getFullYear()).toBe(currentYear);
+    expect(firstDate.getMonth()).toBe(2);
+    expect(firstDate.getDate()).toBe(15);
+
+    // Autofill single-digit segments on Enter without submitting the enclosing form
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: '4/7' } });
+    const enterEvent = fireEvent.keyDown(input, { key: 'Enter' });
+    expect(enterEvent).toBe(false); // preventDefault called
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(input.value).toBe(`04/07/${currentYear}`);
+    expect(onChange).toHaveBeenCalledTimes(2);
+
+    // Explicit custom year is preserved untouched
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: '08/22/2025' } });
+    fireEvent.blur(input);
+    expect(input.value).toBe('08/22/2025');
+    expect((onChange.mock.calls[2][0] as Date).getFullYear()).toBe(2025);
+  });
+
+  it('autofills current year in pt-BR DMY order and validates disabled and leap-day edge cases', () => {
+    vi.useFakeTimers();
+    localStorage.setItem('finance-tracker_locale', 'pt-BR');
+    try {
+      vi.setSystemTime(new Date(2026, 5, 15, 12, 0, 0)); // Non-leap year 2026
+      const onChange = vi.fn();
+      const minDate = parseLocalDate('2026-03-10');
+
+      renderWithProviders(
+        <DateField placeholder="Escolher data" value={undefined} minDate={minDate} onChange={onChange} />,
+      );
+
+      const input = screen.getByRole('textbox', { name: 'Escolher data' }) as HTMLInputElement;
+
+      // DMY valid autofill
+      fireEvent.focus(input);
+      fireEvent.change(input, { target: { value: '25/04' } });
+      fireEvent.blur(input);
+      expect(input.value).toBe('25/04/2026');
+      expect(onChange).toHaveBeenCalledTimes(1);
+      const emitted = onChange.mock.calls[0][0] as Date;
+      expect(emitted.getFullYear()).toBe(2026);
+      expect(emitted.getMonth()).toBe(3);
+      expect(emitted.getDate()).toBe(25);
+
+      // Autofilled date before minDate shows dateUnavailable and does not emit onChange
+      fireEvent.focus(input);
+      fireEvent.change(input, { target: { value: '05/01' } });
+      fireEvent.blur(input);
+      expect(input.value).toBe('05/01/2026');
+      expect(screen.getByRole('alert')).toBeInTheDocument();
+      expect(onChange).toHaveBeenCalledTimes(1);
+
+      // Leap day in non-leap year displays autofilled year with invalidDate error
+      fireEvent.focus(input);
+      fireEvent.change(input, { target: { value: '29/02' } });
+      fireEvent.blur(input);
+      expect(input.value).toBe('29/02/2026');
+      expect(screen.getByRole('alert')).toHaveTextContent(/data válida/i);
+      expect(onChange).toHaveBeenCalledTimes(1);
+
+      // Pressing Enter on invalid/disabled partial date prevents premature form submission
+      const onSubmit = vi.fn(e => e.preventDefault());
+      renderWithProviders(
+        <form onSubmit={onSubmit}>
+          <DateField placeholder="Data com limite" value={undefined} minDate={minDate} onChange={onChange} />
+        </form>,
+      );
+      const boundedInput = screen.getByRole('textbox', { name: 'Data com limite' }) as HTMLInputElement;
+      fireEvent.focus(boundedInput);
+      fireEvent.change(boundedInput, { target: { value: '05/01' } });
+      expect(fireEvent.keyDown(boundedInput, { key: 'Enter' })).toBe(false);
+      expect(onSubmit).not.toHaveBeenCalled();
+      expect(boundedInput.value).toBe('05/01/2026');
+      expect(onChange).toHaveBeenCalledTimes(1);
+    } finally {
+      localStorage.removeItem('finance-tracker_locale');
+      vi.useRealTimers();
+    }
   });
 });

@@ -28,6 +28,22 @@ export function normalizeCalendarDate(date: Date): Date {
 }
 
 /**
+ * Completes a partial day/month input (e.g., `03/15`, `03/15/`, `3/5`) by
+ * zero-padding both segments and appending `defaultYear` (defaults to the
+ * current calendar year). Leaves empty strings, single-segment inputs,
+ * partial years, and already-complete dates unchanged.
+ */
+export function completePartialDateInput(text: string, defaultYear?: number): string {
+  const trimmed = text.trim();
+  const match = /^(\d{1,2})\/(\d{1,2})\/?$/.exec(trimmed);
+  if (!match) return text;
+  const seg0 = match[1].padStart(2, '0');
+  const seg1 = match[2].padStart(2, '0');
+  const year = String(defaultYear ?? new Date().getFullYear()).padStart(4, '0');
+  return `${seg0}/${seg1}/${year}`;
+}
+
+/**
  * Applies a single-field slash-delimited mask (`MM/DD/YYYY` or `DD/MM/YYYY`)
  * while preserving middle-segment edits, backspace deletion across slashes,
  * single-digit slash shortcuts (`1/5/` -> `01/05/`), and pasted ISO dates.
