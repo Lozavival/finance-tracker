@@ -133,6 +133,38 @@ export function resolveRuleHorizonCount(
 }
 
 /**
+ * Computes the calendar date of a finite recurring rule's final scheduled occurrence.
+ * Returns `null` for `infinite` rules.
+ */
+export function getRecurringRuleLastDate(rule: RecurringRule): Date | null {
+  if (rule.limit.kind === 'infinite') {
+    return null;
+  }
+  const safeInterval = normalizeRecurrenceInterval(rule.interval);
+  const count = resolveRuleHorizonCount(rule.startDate, rule.frequency, safeInterval, rule.limit);
+  if (count <= 0) {
+    return rule.limit.kind === 'until' ? rule.limit.until : null;
+  }
+  return advanceRecurringDate(rule.startDate, rule.frequency, safeInterval, count - 1);
+}
+
+/**
+ * Returns `true` when an active finite recurring rule's final scheduled occurrence
+ * falls strictly before `today` (local calendar day comparison).
+ * Canceled and infinite rules always return `false`.
+ */
+export function isRecurringRuleEnded(rule: RecurringRule, today = new Date()): boolean {
+  if (rule.status !== 'active') {
+    return false;
+  }
+  const lastDate = getRecurringRuleLastDate(rule);
+  if (!lastDate) {
+    return false;
+  }
+  return toLocalDateString(lastDate) < toLocalDateString(today);
+}
+
+/**
  * Builds the `RecurringInfo` metadata attached to each occurrence of a rule.
  */
 export function buildRecurringInfo(rule: RecurringRule, iteration: number, total?: number): RecurringInfo {

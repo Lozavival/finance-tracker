@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import React from 'react';
 import { screen, fireEvent, waitFor } from '@testing-library/react';
 import { TransactionFormDialog } from '@/components/shared/transaction-dialogs/TransactionFormDialog';
@@ -9,6 +9,10 @@ import { createTestSettings } from '../../fixtures/test-workspace';
 describe('TransactionFormDialog Component', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   const defaultDate = parseLocalDate('2026-03-15');
@@ -740,6 +744,7 @@ describe('TransactionFormDialog Component', () => {
   });
 
   it('locks recurrence switch, disables transfer, and prompts only for this-and-future or all when isRuleEdit is true', () => {
+    vi.setSystemTime(parseLocalDate('2026-04-01'));
     const onSave = vi.fn();
     const onOpenChange = vi.fn();
     const ruleAnchor = {
@@ -752,7 +757,7 @@ describe('TransactionFormDialog Component', () => {
       currency: 'USD' as const,
       accountId: 'test-checking',
       paymentMethodId: 'debit',
-      recurring: { ruleId: 'rule-cloud', iteration: 1, total: 6, frequency: 'monthly' as const },
+      recurring: { ruleId: 'rule-cloud', iteration: 1, total: 24, frequency: 'monthly' as const },
     };
 
     renderWithProviders(
@@ -806,6 +811,54 @@ describe('TransactionFormDialog Component', () => {
     // Cancel closes the dialog via onOpenChange(false)
     fireEvent.click(screen.getByRole('button', { name: /^cancel$/i }));
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it('defaults to all scope and hides this-and-future when editing a naturally ended rule directly', () => {
+    vi.setSystemTime(parseLocalDate('2026-12-23'));
+    const onSave = vi.fn();
+    const endedAnchor = {
+      id: '__rule_rule-ended__',
+      date: parseLocalDate('2026-01-15'),
+      description: 'Old Installment Rule',
+      typeId: 'bills',
+      direction: 'expense' as const,
+      value: 999,
+      currency: 'USD' as const,
+      accountId: 'test-checking',
+      paymentMethodId: 'debit',
+      recurring: { ruleId: 'rule-ended', iteration: 1, total: 3, frequency: 'monthly' as const },
+    };
+
+    renderWithProviders(
+      <TransactionFormDialog
+        open={true}
+        editing={{
+          kind: 'recurring',
+          ruleId: 'rule-ended',
+          series: [],
+          anchorTransaction: endedAnchor,
+          isRuleEdit: true,
+        }}
+        defaultDate={defaultDate}
+        onOpenChange={vi.fn()}
+        onSave={onSave}
+      />,
+      { initialSettings },
+    );
+
+    expect(screen.getByText(/this rule has already ended/i)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/description/i), { target: { value: 'Extended Installment Rule' } });
+    fireEvent.submit(screen.getByRole('button', { name: /save changes/i }).closest('form')!);
+
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: /only this occurrence/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: /this and all future occurrences/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /all occurrences in this series/i })).toBeChecked();
+
+    fireEvent.click(screen.getByRole('button', { name: /save changes/i }));
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave.mock.calls[0][0].kind).toBe('recurring');
+    expect(onSave.mock.calls[0][1]).toBe('all');
   });
 
   it('supports day/month current-year date autofill and inline type-to-filter selection for category, account, and payment method', () => {

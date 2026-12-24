@@ -349,10 +349,12 @@ export const pt: Translations = {
       'Isso converterá "{description}" em uma transação única e removerá a regra recorrente e todas as outras ocorrências agendadas. Deseja continuar?',
     convertToSingle: 'Converter em avulsa',
     keepRecurring: 'Manter recorrente',
-    canceledSectionTitle: 'Regras Canceladas ({count})',
-    canceledSectionDesc: 'Transações passadas permanecem no histórico.',
-    showCanceled: 'Mostrar canceladas',
-    hideCanceled: 'Ocultar canceladas',
+    inactiveSectionTitle: 'Regras Inativas ({count})',
+    inactiveSectionDesc: 'Transações passadas permanecem no histórico.',
+    showInactive: 'Mostrar inativas',
+    hideInactive: 'Ocultar inativas',
+    statusCanceled: 'Cancelada',
+    statusEnded: 'Encerrada',
     deleteRecurringTitle: 'Excluir transação recorrente?',
     deleteRecurringDesc: '"{description}" é uma transação recorrente. Como deseja excluí-la?',
     scopeOnlyThis: 'Apenas esta ocorrência',
@@ -374,6 +376,8 @@ export const pt: Translations = {
       'Preserva as ocorrências passadas e aplica os campos alterados a partir da próxima ocorrência agendada (preservando outras edições avulsas).',
     editRuleSeriesWarning:
       'Ao salvar, você pode aplicar as alterações daqui para frente (preservando o histórico passado) ou em todas as ocorrências da série.',
+    editEndedRuleSeriesWarning:
+      'Esta regra já foi encerrada. Ao salvar, as alterações serão aplicadas em todas as ocorrências da série (estender o limite ou a data final reativa a regra).',
     deleteRuleConfirmTitle: 'Excluir regra recorrente?',
     deleteRuleConfirmDesc:
       'Tem certeza de que deseja excluir a regra "{description}"? Todos os lançamentos gerados por ela serão removidos.',

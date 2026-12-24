@@ -123,18 +123,18 @@ This document describes the operational user journeys of the Finance Tracker app
 
 ## Flow H: Editing, Canceling, or Deleting Recurring Rules
 
-**When it happens:** User updates an active recurring rule directly from the rules list, cancels a subscription, or wants to completely delete a recurring rule.
+**When it happens:** User updates an active or naturally ended recurring rule directly from the rules list, cancels a subscription, or wants to completely delete a recurring rule.
 
-**Goal:** Modify active recurring rule templates across their series, cease future recurring occurrences while preserving historical transaction records prior to cancellation date, or remove a rule entirely.
+**Goal:** Modify active or naturally ended recurring rule templates across their series, cease future recurring occurrences while preserving historical transaction records prior to cancellation date, or remove a rule entirely.
 
 **Implementation:** `RecurringRulesDialog.open` → `useTransactionActions.openEditRecurringRule` | `FinanceContext.saveRecurringSeriesEdit` | `FinanceContext.cancelRecurringRule` | `FinanceContext.deleteRecurringRule` → `SqliteRepository.saveTransactionDraft` | `SqliteRepository.cancelRecurringRule`
 
-1. User opens the Recurring Rules dialog from `/transactions`; active rules are listed at the top, while any canceled rules are grouped in a collapsed-by-default section at the bottom ("Show canceled").
-2. User finds the target rule (expanding the canceled section if needed to delete a canceled rule) and clicks "Edit" (available on active rules only), "Stop Recurrence" (available on active rules only), or "Delete".
+1. User opens the Recurring Rules dialog from `/transactions`; active rules are listed at the top, while canceled and naturally ended rules (finite rules whose last scheduled occurrence is before today) are grouped in a collapsed-by-default "Inactive Rules" section at the bottom ("Show inactive"), each labeled as `Canceled` or `Ended`.
+2. User finds the target rule (expanding the inactive section if needed) and clicks "Edit" (available on active and naturally ended rules, not canceled rules), "Stop Recurrence" (available on active rules only), or "Delete".
 3. If "Edit" is chosen:
-   - The Recurring Rules dialog closes and the transaction form opens pre-filled with the rule's template, with the recurrence toggle locked on, transfer mode disabled, and a warning banner explaining that changes can be applied from now on or across the entire series.
+   - The Recurring Rules dialog closes and the transaction form opens pre-filled with the rule's template, with the recurrence toggle locked on, transfer mode disabled, and a warning banner explaining that changes can be applied from now on or across the entire series (or across all occurrences only when the rule has already ended).
    - If user clicks "Cancel" (or closes the form without saving), the Recurring Rules dialog reopens.
-   - User modifies the desired fields, clicks "Save Changes", and chooses between updating from the next scheduled occurrence forward (preserving past occurrences) or updating all occurrences in the series; upon saving, the Recurring Rules dialog reopens.
+   - User modifies the desired fields, clicks "Save Changes", and chooses between updating from the next scheduled occurrence forward (preserving past occurrences; hidden for naturally ended rules) or updating all occurrences in the series (default and only option for naturally ended rules); upon saving, the Recurring Rules dialog reopens.
 4. If "Stop Recurrence" is chosen:
    - A confirmation dialog warns that future occurrences will be stopped while past history is preserved.
    - User confirms; rule status changes to `canceled` effective today.

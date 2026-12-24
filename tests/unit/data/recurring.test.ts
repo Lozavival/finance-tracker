@@ -4,6 +4,8 @@ import {
   buildRecurringTransactions,
   findRecurringSeries,
   formatRecurringLabel,
+  getRecurringRuleLastDate,
+  isRecurringRuleEnded,
   MAX_RECURRING_COUNT,
   planRecurringEdit,
   RECURRING_PROJECTION_MONTHS,
@@ -901,6 +903,67 @@ describe('Recurring Rules Engine', () => {
         i => `ld-${i}`,
       );
       expect(leapDaily).toHaveLength(731);
+    });
+  });
+
+  describe('getRecurringRuleLastDate & isRecurringRuleEnded', () => {
+    it('returns null and false for infinite rules', () => {
+      expect(getRecurringRuleLastDate(baseRule)).toBeNull();
+      expect(isRecurringRuleEnded(baseRule, parseLocalDate('2030-01-01'))).toBe(false);
+    });
+
+    it('returns false for canceled rules even when their finite schedule is in the past', () => {
+      const canceledRule: RecurringRule = {
+        ...baseRule,
+        status: 'canceled',
+        canceledAt: parseLocalDate('2026-02-01'),
+        limit: { kind: 'until', until: parseLocalDate('2026-06-30') },
+      };
+      expect(isRecurringRuleEnded(canceledRule, parseLocalDate('2026-12-23'))).toBe(false);
+    });
+
+    it('evaluates until-limited rules against the final generated occurrence date', () => {
+      // Monthly on the 15th starting Jan 15, until Jun 30 -> last occurrence is Jun 15
+      const untilRule: RecurringRule = {
+        ...baseRule,
+        startDate: parseLocalDate('2026-01-15'),
+        limit: { kind: 'until', until: parseLocalDate('2026-06-30') },
+      };
+      expect(toLocalDateString(getRecurringRuleLastDate(untilRule)!)).toBe('2026-06-15');
+
+      // Before final occurrence -> active
+      expect(isRecurringRuleEnded(untilRule, parseLocalDate('2026-06-14'))).toBe(false);
+      // On final occurrence day -> still active
+      expect(isRecurringRuleEnded(untilRule, parseLocalDate('2026-06-15'))).toBe(false);
+      // Day after final occurrence (even before inclusive until date) -> ended
+      expect(isRecurringRuleEnded(untilRule, parseLocalDate('2026-06-16'))).toBe(true);
+    });
+
+    it('treats until < startDate as ended relative to the until date', () => {
+      const degenerateRule: RecurringRule = {
+        ...baseRule,
+        startDate: parseLocalDate('2026-06-01'),
+        limit: { kind: 'until', until: parseLocalDate('2026-05-01') },
+      };
+      expect(toLocalDateString(getRecurringRuleLastDate(degenerateRule)!)).toBe('2026-05-01');
+      expect(isRecurringRuleEnded(degenerateRule, parseLocalDate('2026-05-02'))).toBe(true);
+      expect(isRecurringRuleEnded(degenerateRule, parseLocalDate('2026-05-01'))).toBe(false);
+    });
+
+    it('evaluates count-limited rules including custom intervals', () => {
+      // 3 occurrences every 2 weeks starting 2026-03-01 -> Mar 1, Mar 15, Mar 29
+      const countRule: RecurringRule = {
+        ...baseRule,
+        startDate: parseLocalDate('2026-03-01'),
+        frequency: 'weekly',
+        interval: 2,
+        limit: { kind: 'count', count: 3 },
+      };
+      expect(toLocalDateString(getRecurringRuleLastDate(countRule)!)).toBe('2026-03-29');
+
+      expect(isRecurringRuleEnded(countRule, parseLocalDate('2026-03-28'))).toBe(false);
+      expect(isRecurringRuleEnded(countRule, parseLocalDate('2026-03-29'))).toBe(false);
+      expect(isRecurringRuleEnded(countRule, parseLocalDate('2026-03-30'))).toBe(true);
     });
   });
 });

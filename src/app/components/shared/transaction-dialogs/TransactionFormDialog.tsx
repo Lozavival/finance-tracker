@@ -33,6 +33,7 @@ import {
   MAX_RECURRENCE_INTERVAL,
   MAX_RECURRING_COUNT,
   advanceRecurringDate,
+  isRecurringRuleEnded,
   type RecurrenceFrequency,
   type RecurrenceLimit,
   type RecurringScope,
@@ -451,6 +452,34 @@ export function TransactionFormDialog({
 
   const isUncheckingRecurrence = editing?.kind === 'recurring' && !isRecurring;
   const isEditingRule = editing?.kind === 'recurring' && Boolean(editing.isRuleEdit);
+  const isEditingEndedRule = useMemo(() => {
+    if (editing?.kind !== 'recurring' || !editing.isRuleEdit) return false;
+    const anchor = editing.anchorTransaction;
+    const info = anchor?.recurring;
+    if (!anchor || !info) return false;
+    const limit: RecurrenceLimit =
+      info.total !== undefined
+        ? { kind: 'count', count: info.total }
+        : info.until
+          ? { kind: 'until', until: info.until }
+          : { kind: 'infinite' };
+    return isRecurringRuleEnded({
+      id: editing.ruleId,
+      description: anchor.description,
+      value: anchor.value,
+      currency: anchor.currency,
+      direction: anchor.direction,
+      typeId: anchor.typeId,
+      accountId: anchor.accountId,
+      paymentMethodId: anchor.paymentMethodId,
+      startDate: anchor.date,
+      frequency: info.frequency,
+      interval: info.interval ?? 1,
+      limit,
+      status: 'active',
+      createdAt: anchor.date,
+    });
+  }, [editing]);
   const isEditingInstallments = editing?.kind === 'installments';
 
   const minTransactionDate = useMemo(() => {
@@ -680,7 +709,7 @@ export function TransactionFormDialog({
 
     if (editing?.kind === 'recurring' && draft.kind === 'recurring') {
       setPendingDraft(draft);
-      setEditScope(editing.isRuleEdit ? 'this-and-future' : 'only-this');
+      setEditScope(editing.isRuleEdit ? (isEditingEndedRule ? 'all' : 'this-and-future') : 'only-this');
       setShowScopeConfirm(true);
       return;
     }
@@ -1137,7 +1166,15 @@ export function TransactionFormDialog({
               {isEditingInstallments && !canUseInstallments && (
                 <InlineAlert variant="warning">{t('transactions.installmentsHint')}</InlineAlert>
               )}
-              {isEditingRule && <InlineAlert variant="warning">{t('transactions.editRuleSeriesWarning')}</InlineAlert>}
+              {isEditingRule && (
+                <InlineAlert variant="warning">
+                  {t(
+                    isEditingEndedRule
+                      ? 'transactions.editEndedRuleSeriesWarning'
+                      : 'transactions.editRuleSeriesWarning',
+                  )}
+                </InlineAlert>
+              )}
               {isUncheckingRecurrence && (
                 <InlineAlert variant="warning">{t('transactions.disableRecurrenceWarning')}</InlineAlert>
               )}
@@ -1240,29 +1277,31 @@ export function TransactionFormDialog({
               </label>
             )}
 
-            <label
-              htmlFor="edit-recurring-scope-this-and-future"
-              className={cn(
-                'flex items-center gap-3 p-3 rounded-xl border text-sm cursor-pointer transition-all',
-                editScope === 'this-and-future'
-                  ? 'bg-theme-cyan/10 border-theme-cyan/50 text-foreground'
-                  : 'border-border/60 bg-foreground/5 text-muted-foreground hover:bg-foreground/10',
-              )}
-            >
-              <RadioGroupItem
-                id="edit-recurring-scope-this-and-future"
-                value="this-and-future"
-                className="text-theme-cyan border-border/80"
-              />
-              <div>
-                <div className="font-medium text-foreground">{t('transactions.scopeThisAndFuture')}</div>
-                <div className="text-xs text-muted-foreground">
-                  {isEditingRule
-                    ? t('transactions.editRuleScopeThisAndFutureDesc')
-                    : t('transactions.editScopeThisAndFutureDesc')}
+            {!isEditingEndedRule && (
+              <label
+                htmlFor="edit-recurring-scope-this-and-future"
+                className={cn(
+                  'flex items-center gap-3 p-3 rounded-xl border text-sm cursor-pointer transition-all',
+                  editScope === 'this-and-future'
+                    ? 'bg-theme-cyan/10 border-theme-cyan/50 text-foreground'
+                    : 'border-border/60 bg-foreground/5 text-muted-foreground hover:bg-foreground/10',
+                )}
+              >
+                <RadioGroupItem
+                  id="edit-recurring-scope-this-and-future"
+                  value="this-and-future"
+                  className="text-theme-cyan border-border/80"
+                />
+                <div>
+                  <div className="font-medium text-foreground">{t('transactions.scopeThisAndFuture')}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {isEditingRule
+                      ? t('transactions.editRuleScopeThisAndFutureDesc')
+                      : t('transactions.editScopeThisAndFutureDesc')}
+                  </div>
                 </div>
-              </div>
-            </label>
+              </label>
+            )}
 
             <label
               htmlFor="edit-recurring-scope-all"

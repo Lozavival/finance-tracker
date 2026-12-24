@@ -15,7 +15,7 @@ All notable user-facing changes to this project will be documented in this file.
 
 ### Changed
 
-- **Recurring Rules Dialog**: Separated active and canceled rules into distinct sections (with canceled rules collapsed by default) and simplified rule cards layout.
+- **Recurring Rules Dialog**: Separated active and inactive (canceled or naturally ended) rules into distinct sections with the inactive section collapsed by default, added `Ended` and `Canceled` badges inside the inactive section, kept **Edit** available on naturally ended rules (hiding **Stop recurrence**), and simplified rule card layout.
 
 ### Fixed
 

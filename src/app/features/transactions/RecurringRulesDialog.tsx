@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Repeat, Plus, Pencil, Ban, Trash2, Calendar, AlertCircle, ChevronDown } from 'lucide-react';
+import { Repeat, Plus, Pencil, Ban, Trash2, Calendar, AlertCircle, ChevronDown, History } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/primitives/dialog';
 import {
   AlertDialog,
@@ -18,7 +18,7 @@ import { useFinance } from '@/state/FinanceContext';
 import { useSettings } from '@/state/SettingsContext';
 import { useNotify } from '@/state/NotificationsContext';
 import { useI18n } from '@/i18n';
-import type { RecurringRule } from '@/data/recurring';
+import { isRecurringRuleEnded, type RecurringRule } from '@/data/recurring';
 import { formatRecurringCadence, formatRecurringPerUnit } from '@/components/shared/recurringLabels';
 
 export type RecurringRulesDialogProps = {
@@ -28,6 +28,13 @@ export type RecurringRulesDialogProps = {
   onEditRule: (rule: RecurringRule) => void;
   childDialogOpen?: boolean;
 };
+
+type RuleDisplayState = 'active' | 'ended' | 'canceled';
+
+function getRuleDisplayState(rule: RecurringRule, today: Date): RuleDisplayState {
+  if (rule.status !== 'active') return 'canceled';
+  return isRecurringRuleEnded(rule, today) ? 'ended' : 'active';
+}
 
 export function RecurringRulesDialog({
   open,
@@ -42,23 +49,34 @@ export function RecurringRulesDialog({
   const { t, formatCents, formatDate } = useI18n();
   const [ruleToCancel, setRuleToCancel] = useState<RecurringRule | null>(null);
   const [ruleToDelete, setRuleToDelete] = useState<RecurringRule | null>(null);
-  const [showCanceled, setShowCanceled] = useState(false);
+  const [showInactive, setShowInactive] = useState(false);
 
-  const activeRules = recurringRules.filter(rule => rule.status === 'active');
-  const canceledRules = recurringRules.filter(rule => rule.status !== 'active');
+  const today = new Date();
+  const activeRules: RecurringRule[] = [];
+  const inactiveRules: Array<{ rule: RecurringRule; displayState: Exclude<RuleDisplayState, 'active'> }> = [];
+
+  for (const rule of recurringRules) {
+    const displayState = getRuleDisplayState(rule, today);
+    if (displayState === 'active') {
+      activeRules.push(rule);
+    } else {
+      inactiveRules.push({ rule, displayState });
+    }
+  }
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen) {
-      setShowCanceled(false);
+      setShowInactive(false);
     }
     onOpenChange(nextOpen);
   };
 
-  const renderRuleCard = (rule: RecurringRule) => {
+  const renderRuleCard = (rule: RecurringRule, displayState: RuleDisplayState) => {
     const account = findAccount(rule.accountId);
     const typeConfig = findType(rule.typeId);
     const isIncome = rule.direction === 'income';
-    const isActive = rule.status === 'active';
+    const isActive = displayState === 'active';
+    const isCanceled = displayState === 'canceled';
     const ruleCurrency = rule.currency;
 
     return (
@@ -72,6 +90,11 @@ export function RecurringRulesDialog({
           <div className="space-y-1.5 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="font-semibold text-sm text-foreground truncate">{rule.description}</span>
+              {!isActive && (
+                <span className="text-[10px] font-medium px-2 py-0.5 rounded-full border bg-muted text-muted-foreground border-border">
+                  {isCanceled ? t('transactions.statusCanceled') : t('transactions.statusEnded')}
+                </span>
+              )}
               <span
                 className={`text-[10px] font-medium px-2 py-0.5 rounded-full border ${
                   rule.limit.kind === 'count' || rule.limit.kind === 'until'
@@ -132,29 +155,29 @@ export function RecurringRulesDialog({
             <span>{t('transactions.startsOn', { date: formatDate(rule.startDate) })}</span>
           </div>
           <div className="flex items-center gap-0.5 shrink-0">
+            {!isCanceled && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => onEditRule(rule)}
+                className="h-6 px-1.5 text-[11px] text-muted-foreground hover:text-theme-cyan hover:bg-theme-cyan/10 gap-1"
+              >
+                <Pencil className="w-3 h-3" />
+                <span>{t('common.edit')}</span>
+              </Button>
+            )}
             {isActive && (
-              <>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => onEditRule(rule)}
-                  className="h-6 px-1.5 text-[11px] text-muted-foreground hover:text-theme-cyan hover:bg-theme-cyan/10 gap-1"
-                >
-                  <Pencil className="w-3 h-3" />
-                  <span>{t('common.edit')}</span>
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setRuleToCancel(rule)}
-                  className="h-6 px-1.5 text-[11px] text-muted-foreground hover:text-theme-orange hover:bg-theme-orange/10 gap-1"
-                >
-                  <Ban className="w-3 h-3" />
-                  <span>{t('transactions.stopRecurrence')}</span>
-                </Button>
-              </>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setRuleToCancel(rule)}
+                className="h-6 px-1.5 text-[11px] text-muted-foreground hover:text-theme-orange hover:bg-theme-orange/10 gap-1"
+              >
+                <Ban className="w-3 h-3" />
+                <span>{t('transactions.stopRecurrence')}</span>
+              </Button>
             )}
             <Button
               type="button"
@@ -224,39 +247,43 @@ export function RecurringRulesDialog({
                     </p>
                   </div>
                 ) : (
-                  activeRules.map(renderRuleCard)
+                  activeRules.map(rule => renderRuleCard(rule, 'active'))
                 )}
 
-                {canceledRules.length > 0 && (
+                {inactiveRules.length > 0 && (
                   <div className="border border-border/60 rounded-xl bg-foreground/[0.02] p-3.5 sm:p-4 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <div className="p-1.5 rounded-lg bg-muted text-muted-foreground shrink-0">
-                          <Ban className="w-4 h-4" />
+                          <History className="w-4 h-4" />
                         </div>
                         <div className="min-w-0">
                           <div className="text-sm font-medium text-foreground truncate">
-                            {t('transactions.canceledSectionTitle', { count: canceledRules.length })}
+                            {t('transactions.inactiveSectionTitle', { count: inactiveRules.length })}
                           </div>
-                          <div className="text-xs text-muted-foreground">{t('transactions.canceledSectionDesc')}</div>
+                          <div className="text-xs text-muted-foreground">{t('transactions.inactiveSectionDesc')}</div>
                         </div>
                       </div>
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
-                        aria-expanded={showCanceled}
-                        onClick={() => setShowCanceled(prev => !prev)}
+                        aria-expanded={showInactive}
+                        onClick={() => setShowInactive(prev => !prev)}
                         className="h-8 gap-1.5 border-border bg-foreground/5 text-foreground hover:bg-foreground/10 text-xs shrink-0"
                       >
-                        {showCanceled ? t('transactions.hideCanceled') : t('transactions.showCanceled')}
+                        {showInactive ? t('transactions.hideInactive') : t('transactions.showInactive')}
                         <ChevronDown
-                          className={`w-3.5 h-3.5 transition-transform ${showCanceled ? 'rotate-180' : ''}`}
+                          className={`w-3.5 h-3.5 transition-transform ${showInactive ? 'rotate-180' : ''}`}
                         />
                       </Button>
                     </div>
 
-                    {showCanceled && <div className="space-y-3 pt-1">{canceledRules.map(renderRuleCard)}</div>}
+                    {showInactive && (
+                      <div className="space-y-3 pt-1">
+                        {inactiveRules.map(({ rule, displayState }) => renderRuleCard(rule, displayState))}
+                      </div>
+                    )}
                   </div>
                 )}
               </>
